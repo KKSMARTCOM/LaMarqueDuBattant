@@ -37,12 +37,7 @@
   "about": {
     "description": "La Marque Du Battant est une marque de prêt-à-porter haut de gamme, engagée dans une démarche éco-responsable.",
     "mission": "Proposer des vêtements élégants et durables, fabriqués avec des matériaux de qualité tout en respectant l'environnement.",
-    "values": [
-      "Qualité exceptionnelle",
-      "Durabilité",
-      "Éthique",
-      "Innovation"
-    ]
+    "values": ["Qualité exceptionnelle", "Durabilité", "Éthique", "Innovation"]
   },
   "shipping": {
     "domestic": {
@@ -113,11 +108,7 @@
       "deliveryTime": "Sous 2 à 5 jours ouvrés",
       "shippingCosts": "Offerts à partir de 100€ d'achat",
       "returnPolicy": "14 jours pour changer d'avis",
-      "paymentMethods": [
-        "Carte bancaire",
-        "PayPal",
-        "Virement bancaire"
-      ],
+      "paymentMethods": ["Carte bancaire", "PayPal", "Virement bancaire"],
       "description": "Les présentes conditions générales de vente s'appliquent à toutes les commandes passées sur notre site. Le fait de passer commande implique l'acceptation sans réserve de ces conditions."
     },
     "cookies": {

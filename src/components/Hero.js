@@ -1,6 +1,6 @@
 /**
  * Hero.js
- * 
+ *
  * Description :
  * Composant de bannière principale (hero) avec diaporama d'images en arrière-plan.
  * Affiche une série d'images avec des effets de transition fluides et des boutons d'appel à l'action.
@@ -41,7 +41,7 @@
  * ```jsx
  * <Hero />
  * ```
- * 
+ *
  * Remarques :
  * - Utilise la fonction getImagePath pour résoudre les chemins d'accès
  * - Animation CSS personnalisée pour l'effet de fondu
@@ -53,9 +53,7 @@ import getImagePath from "./getImagePath";
 import { getPageSection } from "../services/brandService";
 
 // Images par défaut en cas d'erreur de chargement
-const defaultBackgroundImages = [
-  "Elegant-Unity.png"
-];
+const defaultBackgroundImages = ["Elegant-Unity.png"];
 
 export default function Hero() {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -64,23 +62,23 @@ export default function Hero() {
     title: "SUMMER SALE",
     subtitle: "NEW STYLES ADDED",
     backgroundImages: defaultBackgroundImages,
-    slides: []
+    slides: [],
   });
 
   // Charger les données du hero
   useEffect(() => {
     const loadHeroData = async () => {
       try {
-        const data = await getPageSection('Accueil', 'Hero');
+        const data = await getPageSection("Accueil", "Hero");
         if (data?.slides?.length) {
-          setHeroData(prev => ({
+          setHeroData((prev) => ({
             ...prev,
             slides: data.slides,
-            backgroundImages: data.slides.map(slide => slide.image)
+            backgroundImages: data.slides.map((slide) => slide.image),
           }));
         }
       } catch (error) {
-        console.error('Erreur lors du chargement des données du hero:', error);
+        console.error("Erreur lors du chargement des données du hero:", error);
       }
     };
 
@@ -93,17 +91,16 @@ export default function Hero() {
     const interval = setInterval(() => {
       // Déclencher l'animation de fondu
       setIsChanging(true);
-      
+
       // Changer de slide après le début de l'animation
       timeoutId = setTimeout(() => {
-        setCurrentSlide(prev => {
+        setCurrentSlide((prev) => {
           const totalSlides = heroData.slides.length || 1;
           return (prev + 1) % totalSlides;
         });
         // Réinitialiser l'opacité après le changement
         setTimeout(() => setIsChanging(false), 50);
       }, 500);
-      
     }, 7000); // Changement toutes les 7 secondes
 
     // Nettoyage
@@ -118,20 +115,19 @@ export default function Hero() {
       className="w-full h-screen bg-white flex items-center justify-start relative font-montserrat overflow-hidden"
       style={{
         backgroundImage: `url(${getImagePath(
-          (heroData.slides[currentSlide]?.image || heroData.backgroundImages[0]), 
-          "cover"
+          heroData.slides[currentSlide]?.image || heroData.backgroundImages[0],
+          "cover",
         )})`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        backgroundAttachment: 'fixed',
-        willChange: 'opacity',
-        transition: 'opacity 1s cubic-bezier(0.4, 0, 0.2, 1)',
+        backgroundAttachment: "fixed",
+        willChange: "opacity",
+        transition: "opacity 1s cubic-bezier(0.4, 0, 0.2, 1)",
         opacity: isChanging ? 0 : 1,
-        position: 'relative',
-        overflow: 'hidden'
+        position: "relative",
+        overflow: "hidden",
       }}
     >
-
       {/* Texte en bas à gauche - responsive avec animation d'entrée */}
       <div className="absolute bottom-32 md:bottom-42 xl:bottom-32 2xl:bottom-40 left-4 md:left-8 xl:left-12 2xl:left-16 text-white drop-shadow-lg max-w-xs md:max-w-none z-20 pointer-events-auto animate-fade-in-up">
         <h1 className="text-left text-3xl sm:text-4xl md:text-5xl xl:text-6xl 2xl:text-7xl font-extrabold tracking-tight leading-tight animate-slide-up-delay-1">
@@ -141,9 +137,8 @@ export default function Hero() {
           {heroData.slides[currentSlide]?.description || heroData.subtitle}
         </p>
       </div>
-      
 
-      <style jsx>{`
+      <style jsx="true">{`
         @keyframes fadeInUp {
           from {
             opacity: 0;
@@ -154,7 +149,7 @@ export default function Hero() {
             transform: translateY(0);
           }
         }
-        
+
         @keyframes slideUp {
           from {
             opacity: 0;
@@ -165,7 +160,7 @@ export default function Hero() {
             transform: translateY(0);
           }
         }
-        
+
         @keyframes fadeIn {
           from {
             opacity: 0;
@@ -174,21 +169,21 @@ export default function Hero() {
             opacity: 1;
           }
         }
-        
+
         .animate-fade-in-up {
           animation: fadeInUp 1s ease-out forwards;
         }
-        
+
         .animate-slide-up-delay-1 {
           animation: slideUp 0.8s ease-out 0.3s forwards;
           opacity: 0;
         }
-        
+
         .animate-slide-up-delay-2 {
           animation: slideUp 0.8s ease-out 0.6s forwards;
           opacity: 0;
         }
-        
+
         .animate-fade-in-delay-3 {
           animation: fadeIn 0.8s ease-out 0.9s forwards;
           opacity: 0;
