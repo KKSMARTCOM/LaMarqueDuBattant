@@ -4,11 +4,11 @@
     "nom": "Nouvelle Collection Été 2024",
     "images": [
       {
-        "file": "Collection/Futuristic Performer.png",
+        "file": "Collection/Futuristic-Performer.png",
         "text": "Futurisme & Élégance - Nouvelle Collection 2024 : osez l'avant-garde."
       },
       {
-        "file": "Collection/Relaxing on Sandy Beach.png",
+        "file": "Collection/Relaxing-on-Sandy-Beach.png",
         "text": "Été sur la plage - Des matières légères pour un été vibrant."
       }
     ],
@@ -26,11 +26,11 @@
     "nom": "Collection Hiver Polaire",
     "images": [
       {
-        "file": "Collection/Serious Man Portrait.png",
+        "file": "Collection/Serious-Man-Portrait.png",
         "text": "Hiver Polaire - Élégance et chaleur pour la saison froide."
       },
       {
-        "file": "Collection/Black-and-White Portrait.png",
+        "file": "Collection/Black-and-White-Portrait.png",
         "text": "Minimalisme hivernal - Sobriété et style."
       }
     ],
@@ -48,11 +48,11 @@
     "nom": "Les Essentiels Automne",
     "images": [
       {
-        "file": "Collection/Contemplative Portrait.png",
+        "file": "Collection/Contemplative-Portrait.png",
         "text": "Automne doré - L'automne, saison des battants."
       },
       {
-        "file": "Collection/Stylish Young Man in Black Outfit.png",
+        "file": "Collection/Stylish Young-Man-in-Black-Outfit.png",
         "text": "Essentiels urbains - Parfait pour la mi-saison."
       }
     ],
@@ -70,11 +70,11 @@
     "nom": "Printemps Urbain",
     "images": [
       {
-        "file": "Collection/Tennis Court Scene.png",
+        "file": "Collection/Tennis-Court-Scene.png",
         "text": "Printemps sportif - L'énergie du renouveau."
       },
       {
-        "file": "Collection/Stylish Portrait with Gradient Background.png",
+        "file": "Collection/Stylish-Portrait-with-Gradient-Background.png",
         "text": "Fraîcheur pastel - Les couleurs du printemps."
       }
     ],
