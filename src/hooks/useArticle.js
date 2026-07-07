@@ -36,6 +36,8 @@
  */
 
 import { useEffect, useState } from 'react';
+// TODO [DB] : Importer le service API à la place de fetchData une fois la base connectée
+// import { getArticleById } from '../services/articleService';
 import fetchData from '../components/fetchData';
 
 /**
@@ -59,6 +61,11 @@ export default function useArticle(id) {
     }
     let isMounted = true;
     setLoading(true);
+
+    // -------------------------------------------------------------------------
+    // SOURCE ACTUELLE : fichier JSON statique (données pré-remplies)
+    // À commenter et remplacer par l'appel API ci-dessous quand la BDD est prête
+    // -------------------------------------------------------------------------
     fetchData('/data/articles.json')
       .then(data => {
         if (isMounted) {
@@ -73,6 +80,26 @@ export default function useArticle(id) {
           setLoading(false);
         }
       });
+    // -------------------------------------------------------------------------
+    // TODO [DB] : Remplacer le bloc ci-dessus par ceci une fois l'API connectée :
+    //
+    // import { getArticleById } from '../services/articleService';
+    //
+    // getArticleById(id)
+    //   .then(data => {
+    //     if (isMounted) {
+    //       setArticle(data || null);
+    //       setLoading(false);
+    //     }
+    //   })
+    //   .catch(err => {
+    //     if (isMounted) {
+    //       setError(err.message);
+    //       setLoading(false);
+    //     }
+    //   });
+    // -------------------------------------------------------------------------
+
     return () => { isMounted = false; };
   }, [id, reloadFlag]);
 
