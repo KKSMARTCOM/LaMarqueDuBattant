@@ -1,8 +1,5 @@
 /**
- * EventsList.js
- *
- * Liste d'administration des événements avec actions: voir (site), modifier, supprimer (mise au panier),
- * ajout d'un nouvel événement et accès au gestionnaire de sauvegardes.
+ * EventsList.js — Liste des événements redesignée
  */
 
 import React, { useEffect, useState } from "react";
@@ -14,12 +11,40 @@ import {
   FiSearch,
   FiRefreshCw,
   FiExternalLink,
+  FiCalendar,
+  FiMapPin,
 } from "react-icons/fi";
 import { getAllEvents } from "../../services/eventService";
 import getImagePath from "../../components/getImagePath";
 import Loader from "../../components/Loader";
 import useChangesCart from "../../hooks/useChangesCart";
 import ImageWithFallback from "../../components/common/ImageWithFallback";
+
+/* ── Places badge ── */
+const PlacesBadge = ({ places }) => {
+  if (typeof places !== "number")
+    return <span className="text-[#D0D7E6] text-base">—</span>;
+  if (places === 0)
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-medium bg-red-50 text-red-600 border border-red-100">
+        <span className="w-2 h-2 rounded-full bg-red-500" />
+        Complet
+      </span>
+    );
+  if (places <= 10)
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-medium bg-amber-50 text-amber-700 border border-amber-100">
+        <span className="w-2 h-2 rounded-full bg-amber-500" />
+        {places} place{places > 1 ? "s" : ""}
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+      {places} places
+    </span>
+  );
+};
 
 const EventsList = () => {
   const navigate = useNavigate();
@@ -39,315 +64,258 @@ const EventsList = () => {
       const data = await getAllEvents();
       setEvents(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError("Erreur lors du chargement des événements");
-      console.error(err);
+      setError("Impossible de charger les événements.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadEvents();
-  }, [refreshKey]);
+  useEffect(() => { loadEvents(); }, [refreshKey]);
 
   const handleQueueDelete = (id) => {
     if (!id) return;
-    if (
-      window.confirm(
-        "Ajouter la suppression de cet événement au panier de modifications ?",
-      )
-    ) {
-      addChange({
-        type: "delete",
-        targetId: id,
-        resource: "event",
-        source: "EventsList",
-      });
+    if (window.confirm("Ajouter la suppression au panier de modifications ?")) {
+      addChange({ type: "delete", targetId: id, resource: "event", source: "EventsList" });
     }
   };
 
-  const filtered = events.filter((ev) => {
-    const hay =
-      `${ev.titre || ""} ${ev.type || ""} ${ev.lieu || ""}`.toLowerCase();
-    return hay.includes(searchTerm.toLowerCase());
-  });
+  const filtered = events.filter((ev) =>
+    `${ev.titre || ""} ${ev.type || ""} ${ev.lieu || ""}`.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
-  const formatDate = (dateString) => {
-    if (!dateString) return "N/A";
+  const formatDate = (d) => {
+    if (!d) return "—";
     try {
-      return new Date(dateString).toLocaleDateString("fr-FR", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-    } catch {
-      return dateString;
-    }
+      return new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+    } catch { return d; }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-[400px]">
-        <Loader />
-      </div>
-    );
-  }
+  if (loading) return <div className="flex justify-center items-center min-h-[400px]"><Loader /></div>;
 
-  if (error) {
-    return (
-      <div className="bg-red-50 border-l-4 border-red-400 p-4">
-        <div className="text-sm text-red-700">{error}</div>
-      </div>
-    );
-  }
-
-  // Styles pour la table
-  const tableCellStyle =
-    "px-4 py-3.5 text-sm text-gray-800 whitespace-nowrap text-left border-r border-gray-100 last:border-r-0";
-  const tableHeaderStyle =
-    "px-4 py-3.5 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider bg-gray-50 border-b border-gray-200 last:border-r-0";
-  const tableRowStyle = (isSelected) =>
-    `border-b border-gray-100 transition-colors duration-150 ${isSelected ? "bg-gray-200 ring-1 ring-blue-200" : "hover:bg-gray-100"}`;
-  const tableContainerStyle =
-    "shadow-sm rounded-lg border border-gray-200 overflow-hidden";
-  const scrollableTableStyle =
-    "block max-h-[calc(100vh-275px)] overflow-y-auto";
-  const tableHeaderContainerStyle = "sticky top-0 bg-gray-50 z-10";
+  if (error) return (
+    <div className="flex items-center gap-3 px-4 py-3 bg-red-50 border border-red-100 rounded-[10px] text-red-700 text-sm">
+      <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+      </svg>
+      {error}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      <div className="space-y-6 z-10 top-0 right-0">
-        <div className="pb-5 mb-6 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-bold text-gray-900">
-              Gestion des événements
-            </h2>
-            <div className="flex space-x-3">
-              <button
-                onClick={() => setRefreshKey((prev) => prev + 1)}
-                className="inline-flex items-center px-3 py-2 border border-gray-300 shadow-md text-sm leading-4 font-medium rounded-md text-white/80 bg-black/95 hover:bg-black/80 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black/20"
-                title="Actualiser la liste"
-                aria-label="Actualiser la liste"
-              >
-                <FiRefreshCw className="-ml-0.5 mr-2 h-4 w-4" />
-                Actualiser
-              </button>
-              <button
-                onClick={openModal}
-                className="relative inline-flex items-center px-3 py-2 border border-gray-300 shadow-md text-sm leading-4 font-medium rounded-md text-black bg-white hover:bg-white/80 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black/20"
-                title="Ouvrir le panier de modifications"
-                aria-label="Ouvrir le panier de modifications"
-              >
-                <span className="mr-2">Panier</span>
-                {count > 0 && (
-                  <span className="absolute -top-1 -right-1 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-red-600 rounded-full">
-                    {count}
-                  </span>
-                )}
-              </button>
-              <Link
-                to="/admin/events/nouveau"
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-md text-black/80 bg-white hover:bg-white/80 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black/20"
-                aria-label="Créer un nouvel événement"
-              >
-                <FiPlus className="-ml-1 mr-2 h-5 w-5" />
-                Nouvel événement
-              </Link>
-            </div>
-          </div>
+      {/* ── Toolbar ── */}
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Recherche */}
+        <div className="relative flex-1 min-w-[260px]">
+          <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[#A0A9C4]" />
+          <input
+            type="text"
+            placeholder="Rechercher un événement..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-11 pr-4 py-3 text-base text-[#1A1D27] bg-white border border-[#E5E9F2] rounded-lg placeholder-[#A0A9C4] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-colors"
+          />
         </div>
 
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-5 mb-6">
-          <div className="flex flex-col md:flex-row gap-4 items-start md:items-end justify-between">
-            {/* Barre de recherche */}
-            <div className="w-full md:w-1/2">
-              <div className="relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FiSearch className="h-4 w-4 text-gray-400" />
-                </div>
-                <input
-                  type="text"
-                  name="search"
-                  id="search"
-                  className="focus:border-black/80 block w-full pl-10 pr-4 py-2 text-sm border-gray-300 rounded-md border"
-                  placeholder="Rechercher un événement..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  aria-label="Rechercher un événement"
-                />
-              </div>
-            </div>
-
-            {/* Boutons d'action */}
-            <div className="flex items-center space-x-2 w-full md:w-auto justify-end mt-2 md:mt-0">
-              <div className="flex items-center space-x-1 bg-gray-50 p-1 rounded-lg border border-gray-200">
-                <button
-                  className={`p-2 rounded-md transition-colors ${selectedEvent ? "text-blue-600 hover:bg-blue-50" : "text-gray-300 cursor-not-allowed"}`}
-                  title={
-                    selectedEvent
-                      ? "Voir sur le site"
-                      : "Sélectionnez un événement"
-                  }
-                  disabled={!selectedEvent}
-                  onClick={() =>
-                    selectedEvent &&
-                    selectedEvent.id &&
-                    navigate(`/events/${selectedEvent.id}`)
-                  }
-                  aria-label="Voir sur le site"
-                >
-                  <FiExternalLink className="h-5 w-5" />
-                </button>
-                <button
-                  className={`p-2 rounded-md transition-colors ${selectedEvent ? "text-indigo-600 hover:bg-indigo-50" : "text-gray-300 cursor-not-allowed"}`}
-                  title={
-                    selectedEvent ? "Modifier" : "Sélectionnez un événement"
-                  }
-                  disabled={!selectedEvent}
-                  onClick={() =>
-                    selectedEvent &&
-                    selectedEvent.id &&
-                    navigate(`/admin/events/${selectedEvent.id}/modifier`)
-                  }
-                  aria-label="Modifier"
-                >
-                  <FiEdit2 className="h-5 w-5" />
-                </button>
-                <button
-                  className={`p-2 rounded-md transition-colors ${selectedEvent ? "text-red-600 hover:bg-red-50" : "text-gray-300 cursor-not-allowed"}`}
-                  title={
-                    selectedEvent
-                      ? "Mettre la suppression au panier"
-                      : "Sélectionnez un événement"
-                  }
-                  disabled={!selectedEvent}
-                  onClick={() =>
-                    selectedEvent && handleQueueDelete(selectedEvent.id)
-                  }
-                  aria-label="Supprimer"
-                >
-                  <FiTrash2 className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* Actions contextuelles */}
+        <div className="flex items-center gap-1 bg-white border border-[#E5E9F2] rounded-lg p-1.5">
+          <EvtActionBtn icon={FiExternalLink} label="Voir sur le site"
+            disabled={!selectedEvent} onClick={() => selectedEvent?.id && navigate(`/events/${selectedEvent.id}`)} color="gray" />
+          <EvtActionBtn icon={FiEdit2} label="Modifier"
+            disabled={!selectedEvent} onClick={() => selectedEvent?.id && navigate(`/admin/events/${selectedEvent.id}/modifier`)} color="indigo" />
+          <EvtActionBtn
+            icon={FiTrash2}
+            label="Supprimer"
+            disabled={!selectedEvent}
+            onClick={() => selectedEvent && handleQueueDelete(selectedEvent.id)}
+            color="red"
+          />
         </div>
 
-        {/* Tableau des événements */}
-        <div className="flex flex-col">
-          <div className="-my-2 overflow-x-auto">
-            <div className="py-2 align-middle inline-block min-w-full">
-              <div className={tableContainerStyle}>
-                <div className={scrollableTableStyle}>
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className={tableHeaderContainerStyle}>
-                      <tr>
-                        <th scope="col" className={tableHeaderStyle}>
-                          Titre
-                        </th>
-                        <th scope="col" className={tableHeaderStyle}>
-                          Date
-                        </th>
-                        <th scope="col" className={tableHeaderStyle}>
-                          Lieu
-                        </th>
-                        <th scope="col" className={tableHeaderStyle}>
-                          Prix
-                        </th>
-                        <th scope="col" className={tableHeaderStyle}>
-                          Places restantes
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-gray-100">
-                      {filtered.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan="5"
-                            className="px-8 py-4 text-center text-sm text-gray-500"
-                          >
-                            Aucun événement trouvé
-                          </td>
-                        </tr>
-                      ) : (
-                        filtered.map((ev) => (
-                          <tr
-                            key={ev.id || ev._id || Math.random()}
-                            className={tableRowStyle(
-                              selectedEvent?.id === ev.id,
+        <button
+          onClick={() => setRefreshKey((k) => k + 1)}
+          className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-[#6B7594] bg-white border border-[#E5E9F2] rounded-lg hover:text-[#1A1D27] hover:border-[#D0D7E6] transition-colors"
+        >
+          <FiRefreshCw size={14} />
+          <span className="hidden sm:inline">Actualiser</span>
+        </button>
+
+        {count > 0 && (
+          <button
+            onClick={openModal}
+            className="relative flex items-center gap-2 px-4 py-3 text-base font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors"
+          >
+            Panier
+            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold">
+              {count}
+            </span>
+          </button>
+        )}
+
+        <Link
+          to="/admin/events/nouveau"
+          className="flex items-center gap-2 px-5 py-3 text-base font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-[0_2px_8px_rgba(99,102,241,0.3)] transition-all"
+        >
+          <FiPlus size={18} />
+          Nouvel événement
+        </Link>
+      </div>
+
+      {/* ── Compteur ── */}
+      <p className="text-sm text-[#A0A9C4]">
+        {filtered.length} événement{filtered.length > 1 ? "s" : ""}
+        {searchTerm && ` pour "${searchTerm}"`}
+        {selectedEvent && (
+          <span className="ml-2 text-indigo-500 font-medium">
+            · {selectedEvent.titre} sélectionné
+          </span>
+        )}
+      </p>
+
+      {/* ── Table ── */}
+      <div className="bg-white rounded-[14px] border border-[#E5E9F2] shadow-[0_1px_3px_0_rgba(0,0,0,.06)] overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead>
+              <tr className="bg-[#F8F9FC] border-b border-[#E5E9F2]">
+                {[
+                  { label: "Événement", minW: 260 },
+                  { label: "Date", minW: 140 },
+                  { label: "Lieu", minW: 160 },
+                  { label: "Prix", minW: 100 },
+                  { label: "Places", minW: 130 },
+                ].map(({ label, minW }) => (
+                  <th
+                    key={label}
+                    style={{ minWidth: minW }}
+                    className="px-5 py-4 text-left text-sm font-semibold text-[#6B7594] uppercase tracking-wide whitespace-nowrap"
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-14 text-center">
+                    <div className="flex flex-col items-center gap-3 text-[#A0A9C4]">
+                      <FiCalendar size={30} />
+                      <p className="text-base font-medium">Aucun événement trouvé</p>
+                      {searchTerm && <p className="text-sm">Essayez avec d'autres mots-clés</p>}
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((ev) => {
+                  const isSelected = selectedEvent?.id === ev.id;
+                  return (
+                    <tr
+                      key={ev.id || ev._id || Math.random()}
+                      onClick={() => setSelectedEvent(isSelected ? null : ev)}
+                      className={`cursor-pointer border-b border-[#F1F4F9] last:border-0 transition-colors
+                        ${isSelected
+                          ? "bg-indigo-50/70 border-l-2 border-l-indigo-500"
+                          : "hover:bg-[#F8F9FC]"
+                        }`}
+                    >
+                      {/* Événement */}
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-lg bg-[#F1F4F9] overflow-hidden flex-shrink-0">
+                            {ev.image ? (
+                              <ImageWithFallback
+                                className="w-full h-full object-cover"
+                                src={getImagePath(ev.image, "events")}
+                                alt={ev.titre}
+                                fallbackSrc="/placeholder-event.jpg"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <FiCalendar size={20} className="text-[#A0A9C4]" />
+                              </div>
                             )}
-                            onClick={() => setSelectedEvent(ev)}
-                          >
-                            <td className={tableCellStyle}>
-                              <div className="flex items-center">
-                                <div className="flex-shrink-0 h-10 w-10">
-                                  {/* <img 
-                            className="h-10 w-10 rounded-full object-cover" 
-                            src={getImagePath(ev.image, "events")} 
-                            alt={ev.titre} 
-                            onError={(e) => { e.target.src = '/placeholder-event.jpg'; }}
-                          /> */}
-                                  {ev.image && (
-                                    <ImageWithFallback
-                                      className="h-10 w-10 rounded-full object-cover"
-                                      src={getImagePath(ev.image, "events")}
-                                      alt={ev.titre}
-                                      fallbackSrc={"/placeholder-event.jpg"}
-                                    />
-                                  )}
-                                </div>
-                                <div className="ml-4">
-                                  <div className="text-sm font-medium text-gray-900">
-                                    {ev.titre}
-                                  </div>
-                                  <div className="text-sm text-gray-500">
-                                    {ev.type}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td className={tableCellStyle}>
-                              <div className="text-sm text-gray-900">
-                                {formatDate(ev.date)}
-                              </div>
-                              <div className="text-sm text-gray-500">
-                                {ev.heureDebut}
-                              </div>
-                            </td>
-                            <td className={tableCellStyle}>{ev.lieu || "-"}</td>
-                            <td className={tableCellStyle}>
-                              {ev.price ? `${ev.price} €` : "Gratuit"}
-                            </td>
-                            <td className={tableCellStyle}>
-                              {typeof ev.placesLeft === "number" ? (
-                                <span
-                                  className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                                    ev.placesLeft > 10
-                                      ? "bg-green-100 text-green-800"
-                                      : ev.placesLeft > 0
-                                        ? "bg-yellow-100 text-yellow-800"
-                                        : "bg-red-100 text-red-800"
-                                  }`}
-                                >
-                                  {ev.placesLeft} place
-                                  {ev.placesLeft > 1 ? "s" : ""}
-                                </span>
-                              ) : (
-                                ev.placesLeft || "-"
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-base font-medium text-[#1A1D27] truncate max-w-[200px]">
+                              {ev.titre}
+                            </p>
+                            {ev.type && (
+                              <span className="inline-block mt-1 px-2 py-0.5 bg-violet-50 text-violet-600 text-sm font-medium rounded border border-violet-100">
+                                {ev.type}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Date */}
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2 text-base text-[#1A1D27]">
+                          <FiCalendar size={15} className="text-[#A0A9C4] flex-shrink-0" />
+                          {formatDate(ev.date)}
+                        </div>
+                        {ev.heureDebut && (
+                          <p className="text-sm text-[#A0A9C4] mt-1 pl-6">{ev.heureDebut}</p>
+                        )}
+                      </td>
+
+                      {/* Lieu */}
+                      <td className="px-5 py-4">
+                        {ev.lieu ? (
+                          <div className="flex items-center gap-2 text-base text-[#6B7594]">
+                            <FiMapPin size={14} className="text-[#A0A9C4] flex-shrink-0" />
+                            <span className="truncate max-w-[150px]">{ev.lieu}</span>
+                          </div>
+                        ) : (
+                          <span className="text-[#D0D7E6] text-base">—</span>
+                        )}
+                      </td>
+
+                      {/* Prix */}
+                      <td className="px-5 py-4">
+                        {ev.price ? (
+                          <span className="text-base font-semibold text-[#1A1D27]">{ev.price} €</span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                            Gratuit
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Places */}
+                      <td className="px-5 py-4">
+                        <PlacesBadge places={ev.placesLeft} />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
+  );
+};
+
+/* ── Bouton action icône ── */
+const EvtActionBtn = ({ icon: Icon, label, disabled, onClick, color }) => {
+  const colors = {
+    indigo: "text-indigo-500 hover:bg-indigo-50 hover:text-indigo-700",
+    red: "text-red-400 hover:bg-red-50 hover:text-red-600",
+    gray: "text-[#6B7594] hover:bg-[#F1F4F9] hover:text-[#1A1D27]",
+  };
+  return (
+    <button
+      disabled={disabled}
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={`p-2.5 rounded-lg transition-colors ${disabled ? "text-[#D0D7E6] cursor-not-allowed" : colors[color] || colors.gray}`}
+    >
+      <Icon size={18} />
+    </button>
   );
 };
 

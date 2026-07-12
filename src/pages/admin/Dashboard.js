@@ -1,29 +1,6 @@
 /**
- * Dashboard.js
- *
- * Description:
- * Ce composant est le conteneur principal du tableau de bord d'administration.
- * Il gère la structure de base, la navigation et le routage de l'interface d'administration.
- *
- * Fonctionnalités principales :
- * - Définit la structure de mise en page avec une barre latérale et une zone de contenu
- * - Gère le routage des différentes sections de l'administration
- * - Fournit une navigation cohérente à travers l'interface
- *
- * Structure du composant :
- * - Sidebar : Barre de navigation latérale avec les liens principaux
- * - DashboardLayout : Structure de base du tableau de bord (sidebar + contenu)
- * - Dashboard : Configuration des routes et intégration du layout
- *
- * Routes gérées :
- * - /admin : Page d'accueil du tableau de bord
- * - /admin/articles : Liste des articles
- * - /admin/articles/nouveau : Formulaire de création d'article
- * - /admin/articles/:id/modifier : Formulaire de modification d'article
- *
- * Utilisation :
- * - Ce composant est utilisé comme point d'entrée pour toutes les routes /admin/*
- * - Il est intégré dans le routeur principal de l'application
+ * Dashboard.js — Layout principal admin redesigné
+ * Sidebar moderne avec hiérarchie visuelle claire + layout épuré
  */
 
 import React, { useState, useEffect } from "react";
@@ -40,13 +17,16 @@ import { useAuth } from "../../context/AuthContext";
 import {
   FiHome,
   FiShoppingBag,
-  FiUsers,
+  FiCalendar,
   FiTag,
   FiFileText,
-  FiChevronLeft,
-  FiChevronRight,
   FiSettings,
   FiLogOut,
+  FiPlus,
+  FiShoppingCart,
+  FiChevronDown,
+  FiMenu,
+  FiX,
 } from "react-icons/fi";
 import getImagePath from "../../components/getImagePath";
 import DashboardHome from "./DashboardHome";
@@ -59,311 +39,298 @@ import EventForm from "./EventForm";
 import SiteInfoForm from "./SiteInfoForm";
 import ImageWithFallback from "../../components/common/ImageWithFallback";
 
-/**
- * Composant Sidebar - Barre latérale de navigation du tableau de bord
- *
- * @param {boolean} isCollapsed - État de réduction de la barre latérale
- * @param {function} toggleSidebar - Fonction pour basculer l'état de réduction
- *
- * Fonctionnalités :
- * - Affiche la navigation principale de l'administration
- * - Gère la déconnexion de l'utilisateur
- * - Affiche les compteurs de modifications en attente
- * - Adapte l'interface en mode réduit/étendu
- */
-const Sidebar = ({ isCollapsed, toggleSidebar }) => {
+/* ─────────────────────────────────────────
+   CONSTANTES DE NAVIGATION
+───────────────────────────────────────── */
+const NAV_ITEMS = [
+  {
+    label: "Tableau de bord",
+    path: "/admin",
+    icon: FiHome,
+    exact: true,
+  },
+  {
+    label: "Articles",
+    path: "/admin/articles",
+    icon: FiShoppingBag,
+  },
+  {
+    label: "Événements",
+    path: "/admin/events",
+    icon: FiCalendar,
+  },
+  {
+    label: "Collections",
+    path: "/admin/collections",
+    icon: FiTag,
+  },
+  {
+    label: "Site & Contenu",
+    path: "/admin/site-info",
+    icon: FiFileText,
+  },
+];
+
+/* ─────────────────────────────────────────
+   SIDEBAR
+───────────────────────────────────────── */
+const Sidebar = ({ isOpen, onClose }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [activePath, setActivePath] = useState("");
   const { count, openModal } = useChangesCart();
-  const { logout } = useAuth(); // Accès aux méthodes d'authentification
+  const { logout } = useAuth();
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
 
-  useEffect(() => {
-    setActivePath(location.pathname);
-  }, [location]);
+  const isActive = (item) => {
+    if (item.exact) return location.pathname === item.path;
+    return location.pathname === item.path || location.pathname.startsWith(item.path + "/");
+  };
 
-  const menuItems = [
-    {
-      path: "/admin",
-      icon: <FiHome className="h-5 w-5" />,
-      label: "Tableau de bord",
-    },
-    {
-      path: "/admin/articles",
-      icon: <FiShoppingBag className="h-5 w-5" />,
-      label: "Articles",
-    },
-    {
-      path: "/admin/events",
-      icon: <FiUsers className="h-5 w-5" />,
-      label: "Événements",
-    },
-    {
-      path: "/admin/collections",
-      icon: <FiTag className="h-5 w-5" />,
-      label: "Collections",
-    },
-    {
-      path: "/admin/site-info",
-      icon: <FiFileText className="h-5 w-5" />,
-      label: "Site Infos",
-    },
-  ];
+  const handleLogout = () => {
+    logout();
+    navigate("/admin/login");
+  };
 
   return (
-    <div
-      className={`${isCollapsed ? "w-20" : "w-72"} 
-      bg-gradient-to-b from-black/100 to-black/80 text-white min-h-screen flex flex-col transition-all duration-300 ease-in-out relative border-r border-gray-700`}
-    >
-      {/* Bouton de basculement */}
-      <button
-        onClick={toggleSidebar}
-        className="absolute -right-3 top-6 bg-white hover:bg-gray-100 rounded-full p-1.5 shadow-lg text-gray-800 z-10 transition-all duration-200 transform hover:scale-110"
-        aria-label={isCollapsed ? "Déplier le menu" : "Replier le menu"}
-      >
-        {isCollapsed ? (
-          <FiChevronRight size={18} />
-        ) : (
-          <FiChevronLeft size={18} />
-        )}
-      </button>
+    <>
+      {/* Overlay mobile */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-20 bg-black/50 lg:hidden"
+          onClick={onClose}
+        />
+      )}
 
-      {/* En-tête avec logo */}
-      <div
-        className={`p-4 ${isCollapsed ? "px-2" : "px-6"} flex flex-col items-center justify-center border-b border-gray-700 pb-6`}
+      <aside
+        className={`
+          fixed top-0 left-0 z-30 h-screen w-72 flex flex-col
+          bg-[#0F1117] border-r border-[#1E2130]
+          transition-transform duration-300 ease-in-out
+          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+          lg:relative lg:translate-x-0 lg:z-auto
+        `}
       >
-        <Link
-          to="/"
-          className="flex flex-row items-center justify-center w-full group"
-        >
-          <div
-            className={`${isCollapsed ? "w-12 h-12" : "w-14 h-14"} mb-2 overflow-hidden rounded-full bg-white p-1.5 transition-all duration-300 group-hover:shadow-lg group-hover:scale-105`}
+        {/* ── Header ── */}
+        <div className="flex items-center justify-between px-5 pt-6 pb-5 border-b border-[#1E2130]">
+          <Link to="/" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden flex-shrink-0">
+              <ImageWithFallback
+                src={getImagePath("LOGO_LMDB_noir_sb.png", "logo")}
+                fallbackSrc="/LOGO_LMDB_noir_sb.png"
+                alt="LMDB"
+                className="w-6 h-6 object-contain brightness-0 invert"
+              />
+            </div>
+            <div>
+              <p className="text-white text-sm font-bold leading-tight">La Marque</p>
+              <p className="text-[#6B7594] text-xs leading-tight">du Battant</p>
+            </div>
+          </Link>
+          <button
+            onClick={onClose}
+            className="lg:hidden p-1.5 rounded-md text-[#6B7594] hover:text-white hover:bg-white/10 transition-colors"
           >
-            {/* <img
-              src={getImagePath("LOGO_LMDB_noir_sb.png", "logo")}
-              alt="La Marque du Battant"
-              className="w-full h-full object-contain"
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = "/LOGO_LMDB_noir_sb.png";
-              }}
-            /> */}
+            <FiX size={16} />
+          </button>
+        </div>
 
-            <ImageWithFallback
-              src={getImagePath("LOGO_LMDB_noir_sb.png", "logo")}
-              fallbackSrc={"/LOGO_LMDB_noir_sb.png"}
-              alt="La Marque du Battant"
-              className="w-full h-full object-contain"
-            />
+        {/* ── Actions rapides ── */}
+        <div className="px-3 pt-4 pb-3 border-b border-[#1E2130] space-y-1.5">
+          {/* Nouveau (dropdown) */}
+          <div className="relative">
+            <button
+              onClick={() => setNewMenuOpen(!newMenuOpen)}
+              className="w-full flex items-center justify-between px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <FiPlus size={16} />
+                Créer nouveau
+              </span>
+              <FiChevronDown
+                size={14}
+                className={`transition-transform duration-200 ${newMenuOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {newMenuOpen && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-[#1A1D27] border border-[#252836] rounded-lg shadow-xl z-50 overflow-hidden">
+                <Link
+                  to="/admin/articles/nouveau"
+                  onClick={() => { setNewMenuOpen(false); onClose(); }}
+                  className="flex items-center gap-2.5 px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                >
+                  <FiShoppingBag size={16} className="text-indigo-400" />
+                  Nouvel article
+                </Link>
+                <Link
+                  to="/admin/events/nouveau"
+                  onClick={() => { setNewMenuOpen(false); onClose(); }}
+                  className="flex items-center gap-2.5 px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/5 transition-colors border-t border-[#252836]"
+                >
+                  <FiCalendar size={16} className="text-indigo-400" />
+                  Nouvel événement
+                </Link>
+              </div>
+            )}
           </div>
-        </Link>
-        {!isCollapsed && (
-          <div className="text-center">
-            <h1 className="text-lg font-bold text-white">
-              La Marque du Battant
-            </h1>
-            <p className="text-xs text-gray-400 mt-1">Tableau de bord</p>
-          </div>
-        )}
+
+          {/* Panier de modifications */}
+          <button
+            onClick={openModal}
+            className="relative w-full flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#252836] text-[#A0A9C4] hover:text-white hover:bg-white/5 text-sm font-medium transition-colors"
+          >
+            <FiShoppingCart size={16} />
+            <span>Panier de modifications</span>
+            {count > 0 && (
+              <span className="ml-auto flex items-center justify-center w-5 h-5 rounded-full bg-red-500 text-white text-xs font-bold">
+                {count}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* ── Navigation principale ── */}
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
+          <p className="px-3 mb-2 text-xs font-semibold text-[#3D4460] uppercase tracking-widest">
+            Navigation
+          </p>
+          {NAV_ITEMS.map((item) => {
+            const active = isActive(item);
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium transition-all duration-150
+                  ${active
+                    ? "bg-indigo-600/15 text-white border border-indigo-500/20"
+                    : "text-[#6B7594] hover:text-[#C4CAE0] hover:bg-white/5 border border-transparent"
+                  }`}
+              >
+                <item.icon
+                  size={18}
+                  className={active ? "text-indigo-400" : "text-[#4A5170]"}
+                />
+                {item.label}
+                {active && (
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-indigo-400" />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* ── Section bas ── */}
+        <div className="px-3 pb-5 pt-2 border-t border-[#1E2130] space-y-0.5">
+          <Link
+            to="/admin/parametres"
+            onClick={onClose}
+            className={`flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium transition-colors
+              ${location.pathname === "/admin/parametres"
+                ? "bg-white/10 text-white"
+                : "text-[#6B7594] hover:text-[#C4CAE0] hover:bg-white/5"
+              }`}
+          >
+            <FiSettings size={18} className="text-[#4A5170]" />
+            Paramètres
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium text-[#6B7594] hover:text-red-400 hover:bg-red-500/5 transition-colors"
+          >
+            <FiLogOut size={18} />
+            Se déconnecter
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+};
+
+/* ─────────────────────────────────────────
+   TOPBAR
+───────────────────────────────────────── */
+const Topbar = ({ onMenuOpen }) => {
+  const location = useLocation();
+  const { count, openModal } = useChangesCart();
+
+  // Titre dynamique basé sur la route
+  const getPageTitle = () => {
+    const p = location.pathname;
+    if (p === "/admin") return "Tableau de bord";
+    if (p.startsWith("/admin/articles/nouveau")) return "Nouvel article";
+    if (p.match(/\/admin\/articles\/\d+\/modifier/)) return "Modifier l'article";
+    if (p.match(/\/admin\/articles\/\d+$/)) return "Fiche produit";
+    if (p.startsWith("/admin/articles")) return "Articles";
+    if (p.startsWith("/admin/events/nouveau")) return "Nouvel événement";
+    if (p.match(/\/admin\/events\/\d+\/modifier/)) return "Modifier l'événement";
+    if (p.startsWith("/admin/events")) return "Événements";
+    if (p.startsWith("/admin/site-info")) return "Site & Contenu";
+    if (p.startsWith("/admin/parametres")) return "Paramètres";
+    return "Administration";
+  };
+
+  return (
+    <header className="h-16 flex items-center justify-between px-4 lg:px-6 bg-white border-b border-[#E5E9F2] flex-shrink-0">
+      {/* Gauche */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={onMenuOpen}
+          className="lg:hidden p-2 rounded-lg text-[#6B7594] hover:text-[#1A1D27] hover:bg-[#F1F4F9] transition-colors"
+        >
+          <FiMenu size={20} />
+        </button>
+        <h1 className="text-lg font-semibold text-[#1A1D27]">{getPageTitle()}</h1>
       </div>
 
-      {/* Bouton Nouveau avec menu déroulant */}
-      <div
-        className={`border-b mb-4 border-gray-700 px-4 py-3 ${isCollapsed ? "px-2" : "px-4"}`}
-      >
-        <div className="relative group">
+      {/* Droite */}
+      <div className="flex items-center gap-2">
+        {count > 0 && (
           <button
-            className={`flex items-center justify-center w-full px-3 py-3 text-sm font-medium text-black bg-white rounded-md hover:bg-white/80 transition-colors duration-300 ${
-              isCollapsed ? "justify-center p-2" : "px-4"
-            }`}
-            title="Créer un nouvel élément"
+            onClick={openModal}
+            className="relative flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-base font-medium hover:bg-amber-100 transition-colors"
           >
-            <svg
-              className={`h-4 w-4 ${!isCollapsed ? "mr-2" : ""}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4v16m8-8H4"
-              />
-            </svg>
-            {!isCollapsed && "Nouveau"}
-          </button>
-
-          {/* Menu déroulant */}
-          <div className="absolute left-0 right-0 mt-1 w-full bg-white rounded-md shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-            <Link
-              to="/admin/articles/nouveau"
-              className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-            >
-              Nouvel article
-            </Link>
-            <Link
-              to="/admin/events/nouveau"
-              className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-            >
-              Nouvel événement
-            </Link>
-          </div>
-        </div>
-        {/* Bouton Panier de modifications */}
-        <button
-          onClick={openModal}
-          className={`mt-3 relative flex items-center justify-center w-full px-3 py-3 text-sm font-medium rounded-md border border-white/20 text-white hover:bg-white/10 transition-colors duration-300 ${
-            isCollapsed ? "justify-center p-2" : "px-4"
-          }`}
-          title="Ouvrir le panier de modifications"
-        >
-          <span
-            className={`inline-flex items-center ${!isCollapsed ? "mr-2" : ""}`}
-          >
-            {/* simple icon */}
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M6 6h15l-1.5 9h-12z" />
-              <path d="M6 6l-2 0" />
-              <circle cx="9" cy="21" r="1" />
-              <circle cx="18" cy="21" r="1" />
-            </svg>
-          </span>
-          {!isCollapsed && "Panier de modifications"}
-          {count > 0 && (
-            <span className="absolute -top-2 -right-2 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-red-600 rounded-full">
+            <FiShoppingCart size={16} />
+            <span className="hidden sm:inline">Modifications en attente</span>
+            <span className="flex items-center justify-center w-4 h-4 rounded-full bg-amber-500 text-white text-xs font-bold">
               {count}
             </span>
-          )}
-        </button>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-1 ">
-        {menuItems.map((item) => {
-          const isActive =
-            activePath === item.path ||
-            (item.path !== "/admin" && activePath.startsWith(item.path));
-
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200 ${
-                isActive
-                  ? "bg-white/10 text-white shadow-lg"
-                  : "text-gray-300 hover:bg-white/5 hover:text-white"
-              } ${isCollapsed ? "justify-center px-2" : "pl-4"}`}
-            >
-              <span
-                className={`flex-shrink-0 transition-transform duration-200 ${isActive ? "text-white" : "text-gray-400 group-hover:text-white"}`}
-              >
-                {React.cloneElement(item.icon, {
-                  className: `h-5 w-5 ${isActive ? "scale-110" : "group-hover:scale-110"}`,
-                })}
-              </span>
-              {!isCollapsed && (
-                <>
-                  <span className="ml-3">{item.label}</span>
-                  {count > 0 && item.path === "/admin/changes" && (
-                    <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold bg-red-500 text-white">
-                      {count}
-                    </span>
-                  )}
-                </>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Section du bas */}
-      <div className="mt-auto pt-2">
-        {/* Paramètres */}
-        <Link
-          to={"/admin/parametres"}
-          className={`group flex items-center px-4 py-3 text-sm font-medium rounded-lg mx-2 transition-all duration-200 ${
-            activePath === "/admin/parametres"
-              ? "bg-white/10 text-white shadow-lg"
-              : "text-gray-300 hover:bg-white/5 hover:text-white"
-          } ${isCollapsed ? "justify-center px-2" : "pl-4"}`}
-        >
-          <span
-            className={`flex-shrink-0 transition-transform duration-200 ${activePath === "/admin/parametres" ? "text-white" : "text-gray-400 group-hover:text-white"}`}
-          >
-            {React.cloneElement(<FiSettings className="h-5 w-5" />, {
-              className: `h-5 w-5 ${activePath === "/admin/parametres" ? "scale-110" : "group-hover:scale-110"}`,
-            })}
-          </span>
-          {!isCollapsed && <span className="ml-3">Paramètres</span>}
-        </Link>
-
-        {/* Bouton de déconnexion */}
-        <button
-          onClick={() => {
-            logout();
-            navigate("/admin/login");
-          }}
-          className={`w-full flex items-center ${isCollapsed ? "justify-center px-2" : "px-4"} py-3 text-sm text-gray-300 hover:bg-white/5 hover:text-white rounded-lg mx-2 transition-colors duration-200`}
-          title={isCollapsed ? "Se déconnecter" : ""}
-        >
-          <FiLogOut className="h-5 w-5" />
-          {!isCollapsed && <span className="ml-3">Se déconnecter</span>}
-        </button>
-      </div>
-      {/* Footer avec copyright */}
-      {!isCollapsed && (
-        <div className="text-[10px] text-gray-500 text-center mt-2 px-2 pb-4">
-          &copy; {new Date().getFullYear()} La Marque du Battant
+          </button>
+        )}
+        <div className="w-11 h-11 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center">
+          <span className="text-indigo-700 text-base font-bold">A</span>
         </div>
-      )}
-    </div>
+      </div>
+    </header>
   );
 };
 
-// Layout principal du tableau de bord
+/* ─────────────────────────────────────────
+   LAYOUT PRINCIPAL
+───────────────────────────────────────── */
 const DashboardLayout = () => {
-  const [isCollapsed, setIsCollapsed] = useState(true);
-
-  // Fonction pour basculer l'état de la sidebar
-  const toggleSidebar = () => {
-    setIsCollapsed(!isCollapsed);
-  };
-
-  // Fermer la sidebar sur mobile lors de la navigation
-  const handleNavigation = () => {
-    if (window.innerWidth < 768) {
-      setIsCollapsed(true);
-    }
-  };
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-gray-100 overflow-hidden">
-      <Sidebar isCollapsed={isCollapsed} toggleSidebar={toggleSidebar} />
-      <div
-        className={`flex-1 overflow-auto transition-all duration-300 ${
-          isCollapsed ? "md:ml-2" : "md:ml-4"
-        }`}
-        onClick={handleNavigation}
-        style={{ overscrollBehavior: "contain" }}
-      >
-        <div className="p-4 md:p-6">
-          <Outlet />
-        </div>
+    <div className="flex h-screen bg-[#F8F9FC] overflow-hidden">
+      {/* Sidebar */}
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+      {/* Zone principale */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <Topbar onMenuOpen={() => setSidebarOpen(true)} />
+        <main className="flex-1 overflow-auto">
+          <div className="p-4 md:p-6 max-w-[1600px] mx-auto">
+            <Outlet />
+          </div>
+        </main>
       </div>
     </div>
   );
 };
 
-// Composant principal qui définit les routes
+/* ─────────────────────────────────────────
+   ROUTES
+───────────────────────────────────────── */
 const Dashboard = () => {
   return (
     <Routes>
@@ -383,9 +350,12 @@ const Dashboard = () => {
         <Route path="site-info" element={<SiteInfoForm />} />
         <Route
           path="parametres"
-          element={<div>Paramètres (à implémenter)</div>}
+          element={
+            <div className="bg-white rounded-[14px] border border-[#E5E9F2] p-8 text-center text-[#6B7594]">
+              Section Paramètres — à implémenter
+            </div>
+          }
         />
-        {/* Redirection pour les routes inconnues */}
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
     </Routes>

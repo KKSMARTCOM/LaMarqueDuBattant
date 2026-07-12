@@ -1,8 +1,33 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ─────────────────────────────────────────
+   Variables CSS globales
+───────────────────────────────────────── */
+:root {
+  /* Admin palette */
+  --admin-sidebar: #0F1117;
+  --admin-sidebar-hover: #1A1D27;
+  --admin-sidebar-border: #1E2130;
+  --admin-accent: #6366F1;
+  --admin-accent-light: #EEF2FF;
+  --admin-bg: #F8F9FC;
+  --admin-surface: #FFFFFF;
+  --admin-border: #E5E9F2;
+  --admin-text: #1A1D27;
+  --admin-text-secondary: #6B7594;
+  --admin-text-muted: #A0A9C4;
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-base: 200ms ease;
+}
+
+/* ─────────────────────────────────────────
+   Base
+───────────────────────────────────────── */
 html, body {
   overflow-x: hidden !important;
   width: 100vw;
@@ -18,26 +43,229 @@ body {
   background-color: #fff;
   margin: 0;
   font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+/* ─────────────────────────────────────────
+   Utilitaires
+───────────────────────────────────────── */
 .font-montserrat {
   font-family: 'Montserrat', Arial, Helvetica, sans-serif;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+.font-inter {
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
 }
 
-/* Masque la barre de scroll mais garde le scroll horizontal */
+/* Masque la scrollbar tout en conservant le défilement */
 .hide-scrollbar {
-  scrollbar-width: none !important;         /* Firefox */
-  -ms-overflow-style: none !important;      /* IE 10+ */
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 .hide-scrollbar::-webkit-scrollbar {
-  display: none !important;                 /* Chrome/Safari/Webkit */
+  display: none !important;
 }
+
+/* Scrollbar fine pour les panels admin */
+.admin-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.admin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: #E5E9F2;
+  border-radius: 99px;
+}
+.admin-scroll::-webkit-scrollbar-thumb:hover {
+  background: #D0D7E6;
+}
+
+/* ─────────────────────────────────────────
+   Admin — Layout
+───────────────────────────────────────── */
+
+/* Sidebar fixe — active state glow */
+.admin-nav-active {
+  background: rgba(99, 102, 241, 0.08);
+  color: #fff;
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+/* Card admin standard */
+.admin-card {
+  background: #ffffff;
+  border: 1px solid #E5E9F2;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px 0 rgba(0,0,0,.06), 0 1px 2px -1px rgba(0,0,0,.06);
+}
+
+.admin-card:hover {
+  box-shadow: 0 4px 12px 0 rgba(0,0,0,.08);
+}
+
+/* Input admin standard */
+.admin-input {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  color: #1A1D27;
+  background-color: #F8F9FC;
+  border: 1px solid #E5E9F2;
+  border-radius: 0.5rem;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.admin-input:focus {
+  outline: none;
+  border-color: #6366F1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.admin-input::placeholder {
+  color: #A0A9C4;
+}
+
+/* Bouton primaire */
+.admin-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #6366F1;
+  border: none;
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+
+.admin-btn-primary:hover {
+  background-color: #4F46E5;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.5);
+}
+
+.admin-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.admin-btn-primary:disabled {
+  background-color: #A5B4FC;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Bouton secondaire */
+.admin-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #6B7594;
+  background-color: #ffffff;
+  border: 1px solid #E5E9F2;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.admin-btn-secondary:hover {
+  color: #1A1D27;
+  border-color: #D0D7E6;
+  background-color: #F8F9FC;
+}
+
+/* ─────────────────────────────────────────
+   Animations
+───────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-in    { animation: fadeIn     var(--transition-base) both; }
+.animate-slide-left { animation: slideInLeft var(--transition-base) both; }
+.animate-scale-in   { animation: scaleIn    var(--transition-base) both; }
+
+/* ─────────────────────────────────────────
+   Table admin
+───────────────────────────────────────── */
+.admin-table thead th {
+  background: #F8F9FC;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6B7594;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1rem 1.25rem;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid #E5E9F2;
+}
+
+.admin-table tbody tr {
+  border-bottom: 1px solid #F1F4F9;
+  transition: background-color var(--transition-fast);
+  cursor: pointer;
+}
+
+.admin-table tbody tr:hover {
+  background-color: #F8F9FC;
+}
+
+.admin-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.admin-table tbody td {
+  padding: 1rem 1.25rem;
+  font-size: 1rem;
+  color: #1A1D27;
+  vertical-align: top;
+}
+
+/* ─────────────────────────────────────────
+   Badge helpers
+───────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 500;
+  border-width: 1px;
+  border-style: solid;
+}
+
+.badge-success { background: #ECFDF5; color: #059669; border-color: #A7F3D0; }
+.badge-warning { background: #FFFBEB; color: #D97706; border-color: #FDE68A; }
+.badge-danger  { background: #FEF2F2; color: #DC2626; border-color: #FECACA; }
+.badge-info    { background: #EFF6FF; color: #2563EB; border-color: #BFDBFE; }
+.badge-indigo  { background: #EEF2FF; color: #4F46E5; border-color: #C7D2FE; }
+.badge-violet  { background: #F5F3FF; color: #7C3AED; border-color: #DDD6FE; }

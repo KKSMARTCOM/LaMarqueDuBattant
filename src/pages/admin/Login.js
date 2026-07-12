@@ -1,26 +1,5 @@
 /**
- * Login.js
- *
- * Description :
- * Ce composant gère la page de connexion à l'administration.
- * Il fournit un formulaire de connexion sécurisé avec validation côté client.
- *
- * Fonctionnalités principales :
- * - Formulaire de connexion avec validation
- * - Gestion des états de chargement et des erreurs
- * - Redirection vers la page précédente après connexion réussie
- * - Protection contre les attaques par force brute (taux limité)
- *
- * Éléments d'interface :
- * - Champ email avec validation
- * - Champ mot de passe avec masquage/révélation
- * - Bouton de soumission avec état de chargement
- * - Affichage des messages d'erreur
- *
- * Sécurité :
- * - Ne stocke jamais les informations sensibles dans le localStorage/sessionStorage
- * - Validation côté client pour une meilleure expérience utilisateur
- * - Protection CSRF intégrée via les tokens de session
+ * Login.js — Écran de connexion admin redesigné (split-screen premium)
  */
 
 import React, { useState } from "react";
@@ -32,6 +11,7 @@ import ImageWithFallback from "../../components/common/ImageWithFallback";
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -44,16 +24,15 @@ const Login = () => {
     e.preventDefault();
     setError("");
     setLoading(true);
-
     try {
       const result = await login(email, password);
       if (result.success) {
         navigate(from, { replace: true });
       } else {
-        setError(result.error || "Échec de la connexion");
+        setError(result.error || "Identifiants incorrects. Veuillez réessayer.");
       }
     } catch (err) {
-      setError("Une erreur est survenue lors de la connexion");
+      setError("Une erreur est survenue lors de la connexion.");
       console.error("Login error:", err);
     } finally {
       setLoading(false);
@@ -61,78 +40,130 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 p-4 sm:p-6 lg:p-8">
-      <div className="w-full max-w-md space-y-8">
-        {/* En-tête avec logo */}
-        <div className="text-center">
-          <div className="flex justify-center">
-            {/* <img
-              src={getImagePath("LOGO_LMDB_noir_sb.png", "logo")}
-              alt="La Marque du Battant"
-              className="h-20 w-auto"
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = "/LOGO_LMDB_noir_sb.png";
-              }}
-            /> */}
-            <ImageWithFallback
-              src={getImagePath("LOGO_LMDB_noir_sb.png", "logo")}
-              fallbackSrc={"/LOGO_LMDB_noir_sb.png"}
-              alt="La Marque du Battant"
-              className="h-20 w-auto"
-            />
-          </div>
-          <h2 className="mt-6 text-3xl font-extrabold text-gray-900">
-            Tableau de bord
-          </h2>
-          <p className="mt-2 text-sm text-gray-600">
-            Connectez-vous pour accéder à l'administration
-          </p>
+    <div className="min-h-screen flex">
+      {/* ── Panneau gauche — Branding ── */}
+      <div className="hidden lg:flex lg:w-[52%] relative overflow-hidden bg-[#0F1117] flex-col justify-between p-12">
+        {/* Fond décoratif */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-indigo-600/20 blur-3xl" />
+          <div className="absolute top-1/2 -right-20 w-72 h-72 rounded-full bg-violet-600/15 blur-3xl" />
+          <div className="absolute -bottom-20 left-1/3 w-80 h-80 rounded-full bg-indigo-900/30 blur-3xl" />
+          {/* Grille subtile */}
+          <div
+            className="absolute inset-0 opacity-[0.04]"
+            style={{
+              backgroundImage:
+                "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)",
+              backgroundSize: "40px 40px",
+            }}
+          />
         </div>
 
-        {/* Carte du formulaire */}
-        <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200">
-          {error && (
-            <div className="mb-6 bg-red-50 border-l-4 border-red-500 p-4 rounded-r-md">
-              <div className="flex">
-                <div className="flex-shrink-0">
-                  <svg
-                    className="h-5 w-5 text-red-500"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                      clipRule="evenodd"
-                    />
+        {/* Logo */}
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
+            <ImageWithFallback
+              src={getImagePath("LOGO_LMDB_noir_sb.png", "logo")}
+              fallbackSrc="/LOGO_LMDB_noir_sb.png"
+              alt="LMDB"
+              className="w-8 h-8 object-contain brightness-0 invert"
+            />
+          </div>
+          <span className="text-white font-semibold text-base tracking-wide">
+            La Marque du Battant
+          </span>
+        </div>
+
+        {/* Contenu central */}
+        <div className="relative z-10 flex-1 flex flex-col justify-center py-16">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-sm font-medium mb-8 w-fit">
+            <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
+            Espace Administration
+          </div>
+          <h1 className="text-4xl font-bold text-white leading-tight mb-4">
+            Gérez votre boutique<br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">
+              en toute simplicité
+            </span>
+          </h1>
+          <p className="text-gray-400 text-base leading-relaxed max-w-sm">
+            Accédez à votre tableau de bord pour gérer vos articles, événements et paramètres du site.
+          </p>
+
+          {/* Features list */}
+          <div className="mt-10 space-y-3">
+            {[
+              "Gestion complète du catalogue produits",
+              "Suivi et création d'événements",
+              "Paramètres du site centralisés",
+            ].map((feat) => (
+              <div key={feat} className="flex items-center gap-3">
+                <div className="w-5 h-5 rounded-full bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-3 h-3 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <div className="ml-3">
-                  <p className="text-sm font-medium text-red-700">{error}</p>
-                </div>
+                <span className="text-gray-400 text-base">{feat}</span>
               </div>
-            </div>
-          )}
+            ))}
+          </div>
+        </div>
 
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div className="space-y-4">
+        {/* Footer */}
+        <div className="relative z-10 text-sm text-gray-600">
+          © {new Date().getFullYear()} La Marque du Battant — Tous droits réservés
+        </div>
+      </div>
+
+      {/* ── Panneau droit — Formulaire ── */}
+      <div className="flex-1 flex flex-col justify-center items-center bg-[#F8F9FC] px-6 py-12">
+        {/* Logo mobile */}
+        <div className="flex lg:hidden items-center gap-3 mb-10">
+          <div className="w-10 h-10 rounded-xl bg-[#0F1117] flex items-center justify-center overflow-hidden">
+            <ImageWithFallback
+              src={getImagePath("LOGO_LMDB_noir_sb.png", "logo")}
+              fallbackSrc="/LOGO_LMDB_noir_sb.png"
+              alt="LMDB"
+              className="w-7 h-7 object-contain brightness-0 invert"
+            />
+          </div>
+          <span className="text-[#1A1D27] font-bold text-base">La Marque du Battant</span>
+        </div>
+
+        <div className="w-full max-w-md">
+          {/* Titre */}
+          <div className="mb-8">
+            <h2 className="text-3xl font-bold text-[#1A1D27] mb-2">
+              Bienvenue 👋
+            </h2>
+            <p className="text-[#6B7594] text-base">
+              Connectez-vous pour accéder au tableau de bord.
+            </p>
+          </div>
+
+          {/* Carte formulaire */}
+          <div className="bg-white rounded-[14px] shadow-[0_1px_3px_0_rgba(0,0,0,.06),0_1px_2px_-1px_rgba(0,0,0,.06)] border border-[#E5E9F2] p-8">
+            {/* Erreur */}
+            {error && (
+              <div className="mb-6 flex items-start gap-3 px-4 py-3.5 rounded-lg bg-red-50 border border-red-100">
+                <div className="flex-shrink-0 mt-0.5">
+                  <svg className="w-5 h-5 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                  </svg>
+                </div>
+                <p className="text-base text-red-700 font-medium">{error}</p>
+              </div>
+            )}
+
+            <form className="space-y-5" onSubmit={handleSubmit}>
+              {/* Email */}
               <div>
-                <label
-                  htmlFor="email-address"
-                  className="block text-sm text-left font-medium text-gray-700 mb-1"
-                >
+                <label htmlFor="email-address" className="block text-base font-medium text-[#1A1D27] mb-2">
                   Adresse email
                 </label>
-                <div className="relative rounded-md shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <svg
-                      className="h-5 w-5 text-gray-400"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 20 20"
-                      fill="currentColor"
-                    >
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <svg className="h-5 w-5 text-[#A0A9C4]" fill="currentColor" viewBox="0 0 20 20">
                       <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
                       <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
                     </svg>
@@ -143,111 +174,102 @@ const Login = () => {
                     type="email"
                     autoComplete="email"
                     required
-                    className="focus:ring-black focus:border-black block w-full pl-10 pr-3 py-2.5 border-gray-300 rounded-md shadow-sm placeholder-gray-400 sm:text-sm"
-                    placeholder="votre@email.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    placeholder="votre@email.com"
+                    className="block w-full pl-11 pr-4 py-3 text-base text-[#1A1D27] bg-[#F8F9FC] border border-[#E5E9F2] rounded-lg placeholder-[#A0A9C4] focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
                   />
                 </div>
               </div>
 
+              {/* Mot de passe */}
               <div>
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="password"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
+                <div className="flex items-center justify-between mb-2">
+                  <label htmlFor="password" className="block text-base font-medium text-[#1A1D27]">
                     Mot de passe
                   </label>
-                  <Link
-                    to="#"
-                    className="text-xs text-gray-500 hover:text-black"
-                  >
+                  <Link to="#" className="text-sm text-indigo-600 hover:text-indigo-700 font-medium transition-colors">
                     Mot de passe oublié ?
                   </Link>
                 </div>
-                <div className="mt-1 relative rounded-md shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <svg
-                      className="h-5 w-5 text-gray-400"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 20 20"
-                      fill="currentColor"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
-                        clipRule="evenodd"
-                      />
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <svg className="h-5 w-5 text-[#A0A9C4]" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
                     </svg>
                   </div>
                   <input
                     id="password"
                     name="password"
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     required
-                    className="focus:ring-black focus:border-black block w-full pl-10 pr-3 py-2.5 border-gray-300 rounded-md shadow-sm placeholder-gray-400 sm:text-sm"
-                    placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="block w-full pl-11 pr-11 py-3 text-base text-[#1A1D27] bg-[#F8F9FC] border border-[#E5E9F2] rounded-lg placeholder-[#A0A9C4] focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-[#A0A9C4] hover:text-[#6B7594] transition-colors"
+                  >
+                    {showPassword ? (
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                      </svg>
+                    ) : (
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
               </div>
-            </div>
 
-            <div className="pt-2">
+              {/* Bouton submit */}
               <button
                 type="submit"
                 disabled={loading}
-                className={`group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-black hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black transition-colors duration-200 ${loading ? "opacity-75 cursor-not-allowed" : ""}`}
+                className={`w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-lg text-base font-semibold text-white transition-all duration-200 mt-3
+                  ${loading
+                    ? "bg-indigo-400 cursor-not-allowed"
+                    : "bg-indigo-600 hover:bg-indigo-700 shadow-[0_2px_8px_rgba(99,102,241,0.4)] hover:shadow-[0_4px_16px_rgba(99,102,241,0.5)]"
+                  }`}
               >
                 {loading ? (
                   <>
-                    <svg
-                      className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      ></circle>
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
+                    <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                     </svg>
                     Connexion en cours...
                   </>
                 ) : (
                   <>
-                    <svg
-                      className="-ml-1 mr-2 h-4 w-4"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"
-                      />
-                    </svg>
                     Se connecter
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                    </svg>
                   </>
                 )}
               </button>
-            </div>
-          </form>
+            </form>
+          </div>
+
+          {/* Lien retour site */}
+          <div className="mt-6 text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 text-base text-[#6B7594] hover:text-[#1A1D27] transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              Retour au site
+            </Link>
+          </div>
         </div>
       </div>
     </div>
