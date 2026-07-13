@@ -36,6 +36,7 @@ async function createBackup() {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = path.join(BACKUP_DIR, `brandInfo_${timestamp}.json`);
     
+    
     // Vérifier si le fichier source existe
     try {
       await fs.access(SITE_INFO_PATH, fs.constants.F_OK);

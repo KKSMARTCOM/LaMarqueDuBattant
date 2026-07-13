@@ -28,7 +28,7 @@ export default function CTACollection() {
           backgroundPosition: 'center',
           backgroundAttachment: 'fixed',
           transition: 'all 0.5s ease',
-          transform: isHovered ? 'scale(1.02)' : 'scale(1)'
+          transform: isHovered ? 'scale(1.02)' : 'scale(3)'
         }}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}

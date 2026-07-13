@@ -92,7 +92,7 @@ export default function Footer() {
   const [footerCard, setFooterCard] = useState({
     title: "NOUVELLE COLLECTION",
     description: "Découvrez notre dernière collection",
-    image: "Serious Man Portrait.png",
+    image: "Serious-Man-Portrait.png",
   });
 
   // Charger les données de contact, de la marque et de la carte du footer
@@ -319,11 +319,11 @@ export default function Footer() {
               <div className="absolute rounded-md inset-0 z-0 transform transition-transform duration-1000 hover:scale-105">
                 <ImageWithFallback
                   src={getImagePath(
-                    footerCard.image || "Serious Man Portrait.png",
+                    footerCard.image || "Serious-Man-Portrait.png",
                     "cover",
                   )}
                   fallbackSrc={getImagePath(
-                    "Serious Man Portrait.png",
+                    "Serious-Man-Portrait.png",
                     "cover",
                   )}
                   alt="Nouvelle collection"

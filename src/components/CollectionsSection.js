@@ -71,7 +71,7 @@ export default function CollectionsSection() {
   const sectionRef = useRef(null);
   const [isVisible, setIsVisible] = useState(true);
   const [collectionsData, setCollectionsData] = useState({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
 
    // Chargement des données de la section
@@ -186,7 +186,7 @@ export default function CollectionsSection() {
             </div>
             {/* Image à droite */}
             <div className="w-2/5 h-full">
-              <img src={getImagePath(`Collection/${collectionsData.collections?.[0]?.image || "default-collection.jpg"}`, "cover")}  alt="tendance" className="w-full h-full object-cover" />
+              <img src={getImagePath(`Collection/${collectionsData.collections?.[0]?.image || "Monochrome-Beach-Recline.png"}`, "cover")}  alt="tendance" className="w-full h-full object-cover" />
             </div>
           </div>
           
@@ -195,7 +195,7 @@ export default function CollectionsSection() {
           aspect-[3/3.5] sm:aspect-[3/3.6] lg:aspect-[1/1.5] xl:aspect-[1/1.5] 2xl:aspect-[1/1.5]
           ${
             isVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95'
-          }`} style={{ backgroundImage: `url(${getImagePath(`Collection/${collectionsData.collections?.[1]?.image}`, "cover")})` }}>
+          }`} style={{ backgroundImage: `url(${getImagePath(`Collection/${collectionsData.collections?.[1]?.image || "Relaxing-on-Sandy-Beach.png"}`, "cover")})` }}>
             {/* Overlay noir dégradé */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10"></div>
             
@@ -219,7 +219,7 @@ export default function CollectionsSection() {
             aspect-[3/3.5] sm:aspect-[3/3.5] lg:aspect-[1/1.5] xl:aspect-[1/1.5] 2xl:aspect-[1/1.5]
             ${isVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95'}
           `} style={{
-            backgroundImage: `url(${getImagePath(`Collection/${collectionsData.collections?.[2]?.image}`, "cover")})`
+            backgroundImage: `url(${getImagePath(`Collection/${collectionsData.collections?.[2]?.image || "Stylish-Portrait-with-Gradient-Background.png"}`, "cover")})`
           }}>
             {/* Overlay noir dégradé */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10"></div>

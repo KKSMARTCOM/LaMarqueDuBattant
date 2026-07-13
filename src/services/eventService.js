@@ -1,12 +1,15 @@
 /**
  * eventService.js
  *
- * Service HTTP pour gérer les opérations CRUD sur les événements côté serveur
- * (API Node `server/`). Miroir de articleService pour la ressource "events".
+ * SOURCE : API Express (server/) — les événements sont lus/écrits via HTTP.
+ *
+ * TODO [DB] : Quand la base de données sera connectée :
+ * 1. Mettre à jour API_BASE_URL dans src/services/apiConfig.js
+ * 2. S'assurer que le serveur Express pointe vers la vraie BDD (voir server/)
+ * 3. Les méthodes de ce fichier n'ont PAS besoin d'être modifiées.
  */
 
-// Utiliser un chemin relatif pour tirer parti du proxy CRA (voir package.json -> proxy)
-const API_BASE_URL = '/api';
+import { API_BASE_URL } from './apiConfig';
 const CART_STORAGE_KEY = 'lmdb_changes_cart';
 
 /**

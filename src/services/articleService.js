@@ -1,39 +1,16 @@
 /**
  * articleService.js
- * 
- * Description:
- *  Service HTTP pour gérer les opérations CRUD sur les articles côté serveur
- *  (API Node `server/`). Les lectures ne proviennent plus directement de
- *  `public/data/articles.json` mais via l'API.
- * 
- * Points clés:
- *  - Toutes les méthodes sont asynchrones et utilisent `fetch`.
- *  - Les erreurs réseau ou HTTP non-OK lèvent une exception (à gérer par l'appelant).
- *  - `applyBatch` supporte les retours 200 (succès total) et 207 (succès partiel).
- * 
- * Méthodes principales:
- *  - getAllArticles(): Promise<Array>
- *  - getArticleById(id): Promise<Object|null>
- *  - createArticle(article): Promise<Object>
- *  - updateArticle(id, articleData): Promise<Object>
- *  - deleteArticle(id): Promise<boolean>
- *  - getNextArticleId(): Promise<number>
- *  - applyBatch(changes): Promise<{success:boolean, results:Array, total:number}>
- * 
- * Exemple d'usage:
- *  ```js
- *  import { getAllArticles, updateArticle } from '@/services/articleService';
- *  const articles = await getAllArticles();
- *  await updateArticle(12, { title: 'Nouveau titre' });
- *  ```
+ *
+ * SOURCE : API Express (server/) — les articles sont lus/écrits via HTTP.
+ *
+ * TODO [DB] : Quand la base de données sera connectée :
+ * 1. Mettre à jour API_BASE_URL dans src/services/apiConfig.js
+ * 2. S'assurer que le serveur Express pointe vers la vraie BDD (voir server/)
+ * 3. Les méthodes de ce fichier n'ont PAS besoin d'être modifiées — elles
+ *    appellent déjà l'API. C'est le serveur Express qui change.
  */
 
-/**
- * Base URL de l'API serveur.
- * Ajuster via variables d'environnement si nécessaire.
- * @type {string}
- */
-const API_BASE_URL = 'http://localhost:5000/api';
+import { API_BASE_URL } from './apiConfig';
 
 /**
  * Clé de stockage local pour le panier de changements (voir `ChangesCartContext`).
