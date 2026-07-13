@@ -3,7 +3,6 @@ const fs = require('fs').promises;
 const path = require('path');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const { backupFile } = require('./utils/backupManager');
 const backupRoutes = require('./routes/backupRoutes');
 const siteInfoRoutes = require('./routes/siteInfoRoutes');
 
@@ -129,8 +128,6 @@ app.get('/api/events', async (req, res) => {
 // Création d'un événement
 app.post('/api/events', async (req, res) => {
   try {
-    await backupFile(EVENTS_FILE);
-
     const events = JSON.parse(await fs.readFile(EVENTS_FILE, 'utf8'));
     const newId = Math.max(0, ...events.map(e => e.id)) + 1;
     const now = new Date().toISOString();
@@ -154,8 +151,6 @@ app.post('/api/events', async (req, res) => {
 // Mise à jour d'un événement
 app.put('/api/events/:id', async (req, res) => {
   try {
-    await backupFile(EVENTS_FILE);
-
     const events = JSON.parse(await fs.readFile(EVENTS_FILE, 'utf8'));
     const eventId = parseInt(req.params.id, 10);
     const eventIndex = events.findIndex(e => e.id === eventId);
@@ -184,8 +179,6 @@ app.put('/api/events/:id', async (req, res) => {
 // Suppression d'un événement
 app.delete('/api/events/:id', async (req, res) => {
   try {
-    await backupFile(EVENTS_FILE);
-
     const events = JSON.parse(await fs.readFile(EVENTS_FILE, 'utf8'));
     const eventId = parseInt(req.params.id, 10);
     const filtered = events.filter(e => e.id !== eventId);
@@ -211,8 +204,6 @@ app.post('/api/events/batch', async (req, res) => {
     }
 
     console.log(`[EVENTS BATCH] Reçu ${changes.length} changements`);
-
-    await backupFile(EVENTS_FILE);
 
     let events = JSON.parse(await fs.readFile(EVENTS_FILE, 'utf8'));
     let nextId = Math.max(0, ...events.map(e => e.id)) + 1;
@@ -306,9 +297,6 @@ app.post('/api/events/batch', async (req, res) => {
 // Création d'un article
 app.post('/api/articles', async (req, res) => {
   try {
-    // Créer une sauvegarde avant modification
-    await backupFile(ARTICLES_FILE);
-    
     const articles = JSON.parse(await fs.readFile(ARTICLES_FILE, 'utf8'));
     const newId = Math.max(0, ...articles.map(a => a.id)) + 1;
     const now = new Date().toISOString();
@@ -332,9 +320,6 @@ app.post('/api/articles', async (req, res) => {
 // Mise à jour d'un article
 app.put('/api/articles/:id', async (req, res) => {
   try {
-    // Créer une sauvegarde avant modification
-    await backupFile(ARTICLES_FILE);
-    
     const articles = JSON.parse(await fs.readFile(ARTICLES_FILE, 'utf8'));
     const articleId = parseInt(req.params.id, 10);
     const articleIndex = articles.findIndex(a => a.id === articleId);
@@ -362,9 +347,6 @@ app.put('/api/articles/:id', async (req, res) => {
 // Suppression d'un article
 app.delete('/api/articles/:id', async (req, res) => {
   try {
-    // Créer une sauvegarde avant suppression
-    await backupFile(ARTICLES_FILE);
-    
     const articles = JSON.parse(await fs.readFile(ARTICLES_FILE, 'utf8'));
     const articleId = parseInt(req.params.id, 10);
     const filteredArticles = articles.filter(a => a.id !== articleId);
@@ -390,9 +372,6 @@ app.post('/api/articles/batch', async (req, res) => {
     }
 
     console.log(`[BATCH] Reçu ${changes.length} changements`);
-
-    // Créer une sauvegarde avant modification
-    await backupFile(ARTICLES_FILE);
 
     // Charger l'état courant
     let articles = JSON.parse(await fs.readFile(ARTICLES_FILE, 'utf8'));
@@ -489,24 +468,6 @@ app.post('/api/articles/batch', async (req, res) => {
 // Démarrer le serveur
 const startServer = async () => {
   await ensureDataDirectoryExists();
-  
-  // Créer une sauvegarde au démarrage
-  try {
-    await backupFile(ARTICLES_FILE);
-    console.log('Sauvegarde initiale créée avec succès');
-  } catch (error) {
-    console.error('Erreur lors de la création de la sauvegarde initiale:', error);
-  }
-  
-  // Planifier une sauvegarde toutes les 24 heures
-  setInterval(async () => {
-    try {
-      await backupFile(ARTICLES_FILE);
-      console.log('Sauvegarde planifiée effectuée avec succès');
-    } catch (error) {
-      console.error('Erreur lors de la sauvegarde planifiée:', error);
-    }
-  }, 24 * 60 * 60 * 1000); // 24 heures
   
   app.listen(PORT, () => {
     console.log(`Serveur démarré sur http://localhost:${PORT}`);
