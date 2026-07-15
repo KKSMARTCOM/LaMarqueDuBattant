@@ -26,8 +26,8 @@
  * - CartDrawer : Panier d'achat glissant
  */
 
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
-import React from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import React, { useEffect } from "react";
 // Import des composants
 import Accueil from "../pages/Accueil";
 import Produit from "../pages/Produit";
@@ -46,20 +46,40 @@ import { ChangesCartProvider } from "../context/ChangesCartContext";
 import ChangesCartModal from "./admin/ChangesCartModal";
 import ProtectedRoute from "./ProtectedRoute";
 
+/**
+ * Gère la classe CSS sur #root :
+ * - pages publiques (hors /admin) → ajoute "page-public" → scroll normal du body
+ * - pages admin                   → retire "page-public" → scroll isolé dans <main>
+ */
+function RootClassManager() {
+  const location = useLocation();
+  useEffect(() => {
+    const root = document.getElementById('root');
+    if (!root) return;
+    const html = document.documentElement;
+    if (location.pathname.startsWith('/admin')) {
+      root.classList.remove('page-public');
+      // prevent page-level scrolling when inside admin layout
+      if (document.body) document.body.classList.add('admin-no-scroll');
+      if (html) html.classList.add('admin-no-scroll');
+    } else {
+      root.classList.add('page-public');
+      if (document.body) document.body.classList.remove('admin-no-scroll');
+      if (html) html.classList.remove('admin-no-scroll');
+    }
+  }, [location.pathname]);
+  return null;
+}
+
 function App() {
   // On utilise le contexte global du panier
   const { cartOpen, closeCart } = useCart();
-  
-  /**
-   * Structure de routage principale de l'application
-   * - Les routes publiques sont accessibles à tous
-   * - Les routes sous /admin/* sont protégées et nécessitent une authentification
-   * - La route /admin/login est accessible sans authentification
-   */
+
   return (
     <AuthProvider>
       <ChangesCartProvider>
         <Router>
+          <RootClassManager />
           <div className="App">
             <Routes>
               {/* Routes publiques */}

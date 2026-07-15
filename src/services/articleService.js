@@ -1,230 +1,134 @@
 /**
- * articleService.js
- *
- * SOURCE : API Express (server/) — les articles sont lus/écrits via HTTP.
- *
- * TODO [DB] : Quand la base de données sera connectée :
- * 1. Mettre à jour API_BASE_URL dans src/services/apiConfig.js
- * 2. S'assurer que le serveur Express pointe vers la vraie BDD (voir server/)
- * 3. Les méthodes de ce fichier n'ont PAS besoin d'être modifiées — elles
- *    appellent déjà l'API. C'est le serveur Express qui change.
+ * articleService.js — Source : API PostgreSQL via /api/articles
+ * Toutes les opérations d'écriture envoient le token JWT.
  */
+import { API_BASE_URL, authHeaders } from './apiConfig';
 
-import { API_BASE_URL } from './apiConfig';
-
-/**
- * Clé de stockage local pour le panier de changements (voir `ChangesCartContext`).
- * Utilisée ici pour calculer le prochain ID en tenant compte des créations en attente.
- */
 const CART_STORAGE_KEY = 'lmdb_changes_cart';
 
-/**
- * Récupère tous les articles.
- * @returns {Promise<Array<Object>>} Liste des articles.
- * @throws {Error} En cas d'échec réseau/HTTP.
- */
+/* ── Lecture publique ─────────────────────────────────────── */
+
 export const getAllArticles = async () => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/articles`);
-    if (!response.ok) {
-      throw new Error('Erreur lors de la récupération des articles');
-    }
-    return await response.json();
-  } catch (error) {
-    console.error('Erreur dans getAllArticles:', error);
-    throw error;
+  const res = await fetch(`${API_BASE_URL}/articles`);
+  if (!res.ok) throw new Error('Erreur lors de la récupération des articles');
+  return res.json();
+};
+
+export const getArticleById = async (id) => {
+  const articleId = typeof id === 'string' ? parseInt(id, 10) : id;
+  const res = await fetch(`${API_BASE_URL}/articles/${articleId}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Erreur lors de la récupération de l'article ${id}`);
+  return res.json();
+};
+
+/* ── Écriture (JWT requis) ────────────────────────────────── */
+
+export const createArticle = async (articleData) => {
+  const res = await fetch(`${API_BASE_URL}/articles`, {
+    method:  'POST',
+    headers: authHeaders(),
+    body:    JSON.stringify(articleData),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Erreur lors de la création de l'article");
   }
+  return res.json();
+};
+
+export const updateArticle = async (id, articleData) => {
+  const articleId = typeof id === 'string' ? parseInt(id, 10) : id;
+  const res = await fetch(`${API_BASE_URL}/articles/${articleId}`, {
+    method:  'PUT',
+    headers: authHeaders(),
+    body:    JSON.stringify(articleData),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `Erreur lors de la mise à jour de l'article ${id}`);
+  }
+  return res.json();
+};
+
+export const deleteArticle = async (id) => {
+  const articleId = typeof id === 'string' ? parseInt(id, 10) : id;
+  const res = await fetch(`${API_BASE_URL}/articles/${articleId}`, {
+    method:  'DELETE',
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `Erreur lors de la suppression de l'article ${id}`);
+  }
+  return true;
 };
 
 /**
- * Applique un lot de changements (create/update/delete) côté serveur.
- * @param {Array<{type:'create'|'update'|'delete', payload?:Object, targetId?:number|string}>} changes
- * @returns {Promise<{success:boolean, results:Array, total:number}>}
- * @throws {Error} En cas d'échec réseau/HTTP.
+ * Upload d'image principal via Cloudinary (multipart/form-data).
+ * Retourne { url, public_id }.
+ */
+export const uploadArticleImage = async (file) => {
+  const token = localStorage.getItem('adminToken') || '';
+  const fd = new FormData();
+  fd.append('image', file);
+  const res = await fetch(`${API_BASE_URL}/articles`, {
+    method:  'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body:    fd,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Erreur upload image");
+  }
+  return res.json();
+};
+
+/**
+ * Batch create/update/delete — envoyé en JSON avec JWT.
  */
 export const applyBatch = async (changes) => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/articles/batch`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ changes })
-    });
-
-    // 200 OK means full success; 207 means partial success. Treat both as OK but inspect body
-    if (!response.ok && response.status !== 207) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error || 'Erreur lors de l\'application du batch');
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error('Erreur dans applyBatch:', error);
-    throw error;
+  const res = await fetch(`${API_BASE_URL}/articles/batch`, {
+    method:  'POST',
+    headers: authHeaders(),
+    body:    JSON.stringify({ changes }),
+  });
+  if (!res.ok && res.status !== 207) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Erreur lors de l'application du batch");
   }
+  return res.json();
 };
 
 /**
- * Récupère un article par son ID.
- * @param {number|string} id ID de l'article.
- * @returns {Promise<Object|null>} Article ou null si non trouvé.
- * @throws {Error} En cas d'échec réseau/HTTP.
- */
-export const getArticleById = async (id) => {
-  try {
-    const articles = await getAllArticles();
-    const articleId = typeof id === 'string' ? parseInt(id, 10) : id;
-    return articles.find(article => article.id === articleId) || null;
-  } catch (error) {
-    console.error(`Erreur dans getArticleById(${id}):`, error);
-    throw error;
-  }
-};
-
-/**
- * Crée un nouvel article.
- * @param {Object} article Données du nouvel article.
- * @returns {Promise<Object>} Article créé (incluant son ID).
- * @throws {Error} En cas d'échec réseau/HTTP.
- */
-export const createArticle = async (article) => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/articles`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(article)
-    });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Erreur lors de la création de l\'article');
-    }
-    
-    return await response.json();
-  } catch (error) {
-    console.error('Erreur dans createArticle:', error);
-    throw error;
-  }
-};
-
-/**
- * Met à jour un article existant.
- * @param {number|string} id ID de l'article à mettre à jour.
- * @param {Object} articleData Nouvelles données de l'article.
- * @returns {Promise<Object>} Article mis à jour.
- * @throws {Error} En cas d'échec réseau/HTTP.
- */
-export const updateArticle = async (id, articleData) => {
-  try {
-    const articleId = typeof id === 'string' ? parseInt(id, 10) : id;
-    const response = await fetch(`${API_BASE_URL}/articles/${articleId}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(articleData)
-    });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || `Erreur lors de la mise à jour de l'article ${id}`);
-    }
-    
-    return await response.json();
-  } catch (error) {
-    console.error(`Erreur dans updateArticle(${id}):`, error);
-    throw error;
-  }
-};
-
-/**
- * Supprime un article.
- * @param {number|string} id ID de l'article à supprimer.
- * @returns {Promise<boolean>} true si la suppression a réussi.
- * @throws {Error} En cas d'échec réseau/HTTP.
- */
-export const deleteArticle = async (id) => {
-  try {
-    const articleId = typeof id === 'string' ? parseInt(id, 10) : id;
-    const response = await fetch(`${API_BASE_URL}/articles/${articleId}`, {
-      method: 'DELETE'
-    });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || `Erreur lors de la suppression de l'article ${id}`);
-    }
-    
-    return true;
-  } catch (error) {
-    console.error(`Erreur dans deleteArticle(${id}):`, error);
-    throw error;
-  }
-};
-
-/**
- * Récupère le prochain ID disponible pour un nouvel article.
- *
- * Stratégie:
- *  - lit la liste actuelle des articles (API) pour obtenir `maxExistingId`;
- *  - lit le panier local (localStorage) pour trouver le plus grand ID déjà
- *    alloué aux créations en attente (`type === 'create'`) -> `maxCartCreateId`;
- *  - retourne `Math.max(maxExistingId, maxCartCreateId) + 1`.
- *
- * @returns {Promise<number>} Prochain ID disponible.
- * @throws {Error} En cas d'échec de lecture des articles.
+ * Calcule le prochain ID disponible (max BDD + max panier local + 1).
  */
 export const getNextArticleId = async () => {
-  try {
-    // 1) Max des IDs existants côté serveur/API
-    const articles = await getAllArticles();
-    const maxExistingId = articles.length > 0
-      ? Math.max(...articles.map(a => Number(a.id) || 0))
-      : 0;
+  const articles     = await getAllArticles();
+  const maxExisting  = articles.length > 0 ? Math.max(...articles.map(a => Number(a.id) || 0)) : 0;
 
-    // 2) Max des IDs déjà attribués aux créations en attente dans le panier (localStorage)
-    let maxCartCreateId = 0;
-    try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(CART_STORAGE_KEY) : null;
-      if (raw) {
-        const items = JSON.parse(raw);
-        if (Array.isArray(items)) {
-          for (const it of items) {
-            if (it && it.type === 'create') {
-              const pid = it.payload?.id;
-              const num = Number(pid);
-              if (!Number.isNaN(num)) {
-                maxCartCreateId = Math.max(maxCartCreateId, num);
-              }
-            }
+  let maxCart = 0;
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(CART_STORAGE_KEY) : null;
+    if (raw) {
+      const items = JSON.parse(raw);
+      if (Array.isArray(items)) {
+        for (const it of items) {
+          if (it?.type === 'create') {
+            const num = Number(it.payload?.id);
+            if (!Number.isNaN(num)) maxCart = Math.max(maxCart, num);
           }
         }
       }
-    } catch (e) {
-      // Si parsing/accès échoue, on ignore simplement la contribution du panier
-      maxCartCreateId = 0;
     }
+  } catch { maxCart = 0; }
 
-    // 3) Calcul final
-    return Math.max(maxExistingId, maxCartCreateId) + 1;
-  } catch (error) {
-    console.error('Erreur dans getNextArticleId:', error);
-    throw error;
-  }
+  return Math.max(maxExisting, maxCart) + 1;
 };
 
-// Export par défaut pour la rétrocompatibilité
 const articleService = {
-  getAllArticles,
-  getArticleById,
-  createArticle,
-  updateArticle,
-  deleteArticle,
-  getNextArticleId,
-  applyBatch,
+  getAllArticles, getArticleById,
+  createArticle, updateArticle, deleteArticle,
+  getNextArticleId, applyBatch, uploadArticleImage,
 };
-
 export default articleService;

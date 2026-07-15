@@ -7,7 +7,8 @@ import { getAllEvents, getNextEventId } from "../../services/eventService";
 import useChangesCart from "../../hooks/useChangesCart";
 import Loader from "../../components/Loader";
 import getImagePath from "../../components/getImagePath";
-import { FiPlus, FiX, FiArrowLeft, FiSave, FiImage } from "react-icons/fi";
+import { FiPlus, FiX, FiArrowLeft, FiSave, FiImage, FiCheckCircle } from "react-icons/fi";
+import { API_BASE_URL } from "../../services/apiConfig";
 
 const inputCls = "block w-full px-4 py-3 text-base text-[#1A1D27] bg-[#F8F9FC] border border-[#E5E9F2] rounded-lg placeholder-[#A0A9C4] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-colors";
 const labelCls = "block text-base font-medium text-[#1A1D27] mb-2";
@@ -29,12 +30,17 @@ const EventForm = () => {
 
   const [formData, setFormData] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
   const [error, setError] = useState(null);
   const [validationErrors, setValidationErrors] = useState([]);
   const [imagePreview, setImagePreview] = useState("");
   const [galleryPreviews, setGalleryPreviews] = useState([]);
   const [imageError, setImageError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  // vrais File objects pour upload Cloudinary
+  const [imageFile, setImageFile] = useState(null);
+  const [galleryFiles, setGalleryFiles] = useState([]); // [{index, file}]
   const MAX_FILE_SIZE = 10 * 1024 * 1024;
   const ALLOWED_FILE_TYPES = ["image/jpeg","image/png","image/webp","image/gif"];
 
@@ -60,39 +66,66 @@ const EventForm = () => {
   }, [id, isEditing]);
 
   useEffect(() => {
-    if (formData.image) setImagePreview(getImagePath(formData.image,"events"));
+    if (formData.image) setImagePreview(getImagePath(formData.image, "events"));
     else setImagePreview("");
-    if (formData.gallery?.length>0) {
-      setGalleryPreviews(formData.gallery.map(item=>({...item,preview:item.image?getImagePath(item.image,"events"):""})));
-    } else { setGalleryPreviews([]); }
+    if (formData.gallery?.length > 0) {
+      setGalleryPreviews(formData.gallery.map(item => ({
+        ...item,
+        // item.image peut être une URL string (Cloudinary) ou un objet {url}
+        preview: item.image ? getImagePath(item.image, "events") : "",
+      })));
+    } else {
+      setGalleryPreviews([]);
+    }
   }, [formData.image, formData.gallery]);
 
+  /* ── Upload vers Cloudinary ── */
+  const uploadToCloudinary = async (file, folder = 'events') => {
+    const token = localStorage.getItem('adminToken') || '';
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_BASE_URL}/upload/${folder}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: fd,
+    });
+    if (!res.ok) { const d = await res.json().catch(()=>({})); throw new Error(d.error || 'Erreur upload'); }
+    return res.json(); // { url, public_id }
+  };
+
   const validateImageFile = (file) => {
-    if (!ALLOWED_FILE_TYPES.includes(file.type)) return "Type non pris en charge (JPG, PNG, WebP).";
-    if (file.size>MAX_FILE_SIZE) return "Fichier trop volumineux (max 10 Mo).";
+    if (!file) return "Aucun fichier sélectionné";
+    if (!ALLOWED_FILE_TYPES.includes(file.type)) return "Format non supporté";
+    if (file.size > MAX_FILE_SIZE) return "Le fichier est trop volumineux (10 Mo max)";
     return "";
   };
+
   const handleImageUpload = (file, callback) => {
     const err = validateImageFile(file);
     if (err) { setImageError(err); return null; }
     setImageError("");
     const r = new FileReader(); r.onloadend=()=>callback(r.result); r.readAsDataURL(file);
-    return file.name;
+    return file;  // retourne le File (plus seulement le nom)
   };
   const handleDragOver=(e)=>{e.preventDefault();setIsDragging(true);};
   const handleDragLeave=()=>setIsDragging(false);
   const handleDrop=(e,callback)=>{
     e.preventDefault(); setIsDragging(false);
     const file=e.dataTransfer.files[0];
-    if (file) { const fn=handleImageUpload(file,preview=>callback(preview,file)); if(fn) setFormData(p=>({...p,image:fn})); }
+    if (file) {
+      const f = handleImageUpload(file, preview=>callback(preview, file));
+      if (f) { setImageFile(f); setFormData(p=>({...p,image:f.name})); }
+    }
   };
   const handleChange=(e)=>{
     const {name,value,type,files}=e.target;
     if (type==="file"&&files[0]&&name==="image") {
-      const fn=handleImageUpload(files[0],preview=>setImagePreview(preview));
-      if (fn) setFormData(p=>({...p,[name]:fn}));
+      const f = files[0];
+      const result = handleImageUpload(f, preview=>setImagePreview(preview));
+      if (result) { setImageFile(f); setFormData(p=>({...p,[name]:f.name})); }
     } else { setFormData(p=>({...p,[name]:value})); }
   };
+
   const addContributor=()=>setFormData(p=>({...p,contributors:[...(p.contributors||[]),{name:"",role:"",avatar:""}]}));
   const updateContributor=(index,field,value)=>setFormData(p=>{const a=[...(p.contributors||[])];a[index]={...a[index],[field]:value};return{...p,contributors:a};});
   const removeContributor=(index)=>setFormData(p=>{const a=[...(p.contributors||[])];a.splice(index,1);return{...p,contributors:a};});
@@ -101,12 +134,25 @@ const EventForm = () => {
     if (file) {
       const err=validateImageFile(file);
       if (err){setGalleryPreviews(p=>{const n=[...p];n[index]={...n[index],error:err};return n;});return;}
+      // Stocker le vrai File pour l'upload
+      setGalleryFiles(prev=>{
+        const updated=[...prev];
+        updated[index]={index,file};
+        return updated.filter(Boolean);
+      });
       const r=new FileReader();
-      r.onloadend=()=>{setGalleryPreviews(p=>{const n=[...p];n[index]={...n[index],preview:r.result,error:""};return n;});setFormData(p=>{const a=[...(p.gallery||[])];a[index]={...a[index],[field]:file.name};return{...p,gallery:a};});};
+      r.onloadend=()=>{
+        setGalleryPreviews(p=>{const n=[...p];n[index]={...n[index],preview:r.result,error:""};return n;});
+        setFormData(p=>{const a=[...(p.gallery||[])];a[index]={...a[index],[field]:file.name};return{...p,gallery:a};});
+      };
       r.readAsDataURL(file);
     } else { setFormData(p=>{const a=[...(p.gallery||[])];a[index]={...a[index],[field]:value};return{...p,gallery:a};}); }
   };
-  const removeGalleryItem=(index)=>{setFormData(p=>{const a=[...(p.gallery||[])];a.splice(index,1);return{...p,gallery:a};});setGalleryPreviews(p=>{const n=[...p];n.splice(index,1);return n;});};
+  const removeGalleryItem=(index)=>{
+    setFormData(p=>{const a=[...(p.gallery||[])];a.splice(index,1);return{...p,gallery:a};});
+    setGalleryPreviews(p=>{const n=[...p];n.splice(index,1);return n;});
+    setGalleryFiles(prev=>prev.filter(gf=>gf.index!==index));
+  };
   const handleGalleryDrop=(e,index)=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file)updateGalleryItem(index,"image",null,file);};
 
   const handleSubmit=async(e)=>{
@@ -115,22 +161,74 @@ const EventForm = () => {
       const errs=[];
       if (formData.date&&Number.isNaN(Date.parse(formData.date))) errs.push("Date invalide");
       if (formData.registrationLink&&!/^https?:\/\//i.test(String(formData.registrationLink).trim())) errs.push("Lien d'inscription invalide (doit commencer par http(s)://)");
-      if (formData.placesLeft!=""&&(Number.isNaN(Number(formData.placesLeft))||Number(formData.placesLeft)<0)) errs.push("Places restantes doit être un nombre positif");
+      if (formData.placesLeft !== "" && (Number.isNaN(Number(formData.placesLeft)) || Number(formData.placesLeft) < 0)) errs.push("Places restantes doit être un nombre positif");
       if (errs.length>0){setValidationErrors(errs);return;}
       setValidationErrors([]);
+      setUploading(true);
+
       const now=new Date().toISOString();
-      const payload={...formData,id:isEditing?(typeof id==="string"?parseInt(id,10):id):formData.id,dateAdded:formData.dateAdded||now,dateUpdated:now,placesLeft:formData.placesLeft===""?"":Number(formData.placesLeft)};
+      let imageUrl = formData.image;
+      let imagePublicId = formData.image_public_id || null;
+
+      // ── Upload image principale si nouveau fichier ──
+      if (imageFile) {
+        const uploaded = await uploadToCloudinary(imageFile, 'events');
+        imageUrl      = uploaded.url;
+        imagePublicId = uploaded.public_id;
+      }
+
+      // ── Upload images galerie nouvelles ──
+      let gallery = [...(formData.gallery||[])];
+      for (const gf of galleryFiles) {
+        if (!gf?.file) continue;
+        const uploaded = await uploadToCloudinary(gf.file, 'events');
+        if (gallery[gf.index]) {
+          gallery[gf.index] = { ...gallery[gf.index], image: uploaded.url, public_id: uploaded.public_id };
+        }
+      }
+
+      const payload={
+        ...formData,
+        image: imageUrl,
+        image_public_id: imagePublicId,
+        gallery,
+        id:isEditing?(typeof id==="string"?parseInt(id,10):id):formData.id,
+        dateAdded:formData.dateAdded||now,
+        dateUpdated:now,
+        placesLeft:formData.placesLeft===""?"":Number(formData.placesLeft),
+      };
+
       if (isEditing) addChange({type:"update",targetId:payload.id,payload,resource:"event",source:"EventForm"});
       else addChange({type:"create",payload,resource:"event",source:"EventForm"});
-      openModal(); navigate("/admin/events");
-    } catch(err) { console.error(err); setError("Erreur lors de la soumission"); }
+
+      // Réinitialiser les files après ajout au panier
+      setImageFile(null);
+      setGalleryFiles([]);
+
+      setSuccessMsg(isEditing ? 'Événement ajouté au panier de modifications ✓' : 'Événement ajouté au panier de création ✓');
+      setTimeout(() => { setSuccessMsg(''); navigate("/admin/events"); }, 2000);
+      openModal();
+
+    } catch(err) {
+      console.error(err);
+      setError("Erreur lors de la soumission : " + err.message);
+    } finally {
+      setUploading(false);
+    }
   };
 
-  if (loading) return <div className="flex justify-center items-center min-h-[400px]"><Loader /></div>;
+  if (loading && !uploading) return <div className="flex justify-center items-center min-h-[400px]"><Loader /></div>;
   if (error) return <div className="p-4 text-red-600 bg-red-50 rounded-[10px] border border-red-100 text-sm">{error}</div>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-h-0 overflow-y-auto pb-8 pr-1">
+      {/* ── Message succès ── */}
+      {successMsg && (
+        <div className="flex items-center gap-3 px-5 py-4 rounded-xl border bg-emerald-50 border-emerald-100 text-emerald-700 text-base font-medium animate-fade-in">
+          <FiCheckCircle size={18} className="flex-shrink-0"/>
+          {successMsg}
+        </div>
+      )}
       {/* ── Header ── */}
       <div className="flex items-center justify-between">
         <div>
@@ -380,13 +478,26 @@ const EventForm = () => {
         {/* ── Actions ── */}
         <div className="flex items-center justify-end gap-3 pt-2">
           <button type="button" onClick={()=>navigate("/admin/events")}
-            className="px-5 py-3 text-base font-medium text-[#6B7594] bg-white border border-[#E5E9F2] rounded-lg hover:text-[#1A1D27] hover:border-[#D0D7E6] transition-colors">
+            disabled={uploading}
+            className="px-5 py-3 text-base font-medium text-[#6B7594] bg-white border border-[#E5E9F2] rounded-lg hover:text-[#1A1D27] hover:border-[#D0D7E6] disabled:opacity-50 transition-colors">
             Annuler
           </button>
-          <button type="submit"
-            className="flex items-center gap-2 px-6 py-3 text-base font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-[0_2px_8px_rgba(99,102,241,0.35)] transition-all">
-            <FiSave size={16}/>
-            {isEditing ? "Mettre à jour" : "Créer l'événement"}
+          <button type="submit" disabled={uploading}
+            className="flex items-center gap-2 px-6 py-3 text-base font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed shadow-[0_2px_8px_rgba(99,102,241,0.35)] transition-all">
+            {uploading ? (
+              <>
+                <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+                </svg>
+                Upload en cours…
+              </>
+            ) : (
+              <>
+                <FiSave size={16}/>
+                {isEditing ? "Mettre à jour" : "Créer l'événement"}
+              </>
+            )}
           </button>
         </div>
       </form>

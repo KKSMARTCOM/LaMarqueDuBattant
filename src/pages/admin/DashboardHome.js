@@ -9,7 +9,8 @@ import { Link } from 'react-router-dom';
 import {
   FiShoppingBag, FiCalendar, FiPackage, FiTag,
   FiArrowRight, FiArrowUpRight, FiArrowDownRight,
-  FiPlus, FiDownload, FiMoreVertical, FiAlertCircle,
+  FiPlus,
+  FiMoreVertical, FiAlertCircle,
   FiCheckCircle, FiTruck,
 } from 'react-icons/fi';
 import { getAllArticles } from '../../services/articleService';

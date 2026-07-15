@@ -4,44 +4,56 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import ProductDetailsSection from "../components/ProductDetailsSection";
 import ProduitSimilaireCtaSection from "../components/ProduitSimilaireCtaSection";
-// import articlesData from "../data/articles.json";
+import { getArticleById } from "../services/articleService";
 
 export default function DetailsProduits() {
   const { id } = useParams();
   const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (id) {
-      fetch(process.env.PUBLIC_URL + '/data/articles.json')
-        .then(res => res.json())
-        .then(data => {
-          const foundProduct = data.find(article => article.id === parseInt(id));
-          if (foundProduct) {
-            setProduct({
-              ...foundProduct,
-              images: foundProduct.images ? foundProduct.images : [foundProduct.image]
-            });
-          } else {
-            setProduct(null);
-          }
-        });
-    } else {
-      setProduct({
-        title: "T-shirt classique",
-        category: "Tshirt",
-        price: 55,
-        summary: "Ce t-shirt classique est fait en coton doux et respirant. Il est parfait pour un look décontracté au quotidien.",
-        image: process.env.PUBLIC_URL + "/assets/images/hero.webp",
-        sizes: ["S", "M", "XL"],
-        details: "Ce t-shirt est fabriqué à partir de matériaux de haute qualité pour assurer confort et durabilité. Il est disponible en plusieurs tailles. Idéal pour toutes les occasions.",
-      });
-    }
+    if (!id) { setLoading(false); return; }
+
+    setLoading(true);
+    getArticleById(id)
+      .then(article => {
+        if (article) {
+          setProduct({
+            ...article,
+            // Normaliser les images secondaires → tableau d'URLs
+            images: [
+              article.image,
+              ...(article.secondaryImages || []).map(img =>
+                img && typeof img === 'object' ? (img.url || '') : (img || '')
+              ),
+            ].filter(Boolean),
+          });
+        } else {
+          setProduct(null);
+        }
+      })
+      .catch(err => {
+        console.error('Erreur chargement produit:', err);
+        setProduct(null);
+      })
+      .finally(() => setLoading(false));
   }, [id]);
+
+  if (loading) {
+    return (
+      <div className="DetailsProduit">
+        <Header showCategoriesBar={false} opacity={100} />
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="w-8 h-8 rounded-full border-2 border-black border-t-transparent animate-spin" />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!product) {
     return (
       <div className="DetailsProduit">
-        {/* Header utilise le contexte pour le panier */}
         <Header showCategoriesBar={false} opacity={100} />
         <div className="flex items-center justify-center min-h-screen">
           <div className="text-center">
@@ -56,7 +68,6 @@ export default function DetailsProduits() {
 
   return (
     <div className="DetailsProduit">
-      {/* Header utilise le contexte pour le panier */}
       <Header showCategoriesBar={false} opacity={100} />
       <ProductDetailsSection product={product} />
       {product && <ProduitSimilaireCtaSection currentProduct={product} />}

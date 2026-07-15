@@ -3,7 +3,7 @@
  * Sidebar moderne avec hiérarchie visuelle claire + layout épuré
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Routes,
   Route,
@@ -27,6 +27,8 @@ import {
   FiChevronDown,
   FiMenu,
   FiX,
+  FiUsers,
+  FiSliders,
 } from "react-icons/fi";
 import getImagePath from "../../components/getImagePath";
 import DashboardHome from "./DashboardHome";
@@ -37,38 +39,24 @@ import useChangesCart from "../../hooks/useChangesCart";
 import EventsList from "./EventsList";
 import EventForm from "./EventForm";
 import SiteInfoForm from "./SiteInfoForm";
+import AdminUsers from "./AdminUsers";
+import AdminCollections from "./AdminCollections";
+import AdminFilters from "./AdminFilters";
+import AdminParametres from "./AdminParametres";
 import ImageWithFallback from "../../components/common/ImageWithFallback";
+import AdminToast from "../../components/admin/AdminToast";
 
 /* ─────────────────────────────────────────
    CONSTANTES DE NAVIGATION
 ───────────────────────────────────────── */
 const NAV_ITEMS = [
-  {
-    label: "Tableau de bord",
-    path: "/admin",
-    icon: FiHome,
-    exact: true,
-  },
-  {
-    label: "Articles",
-    path: "/admin/articles",
-    icon: FiShoppingBag,
-  },
-  {
-    label: "Événements",
-    path: "/admin/events",
-    icon: FiCalendar,
-  },
-  {
-    label: "Collections",
-    path: "/admin/collections",
-    icon: FiTag,
-  },
-  {
-    label: "Site & Contenu",
-    path: "/admin/site-info",
-    icon: FiFileText,
-  },
+  { label: "Tableau de bord", path: "/admin",              icon: FiHome,      exact: true },
+  { label: "Articles",        path: "/admin/articles",     icon: FiShoppingBag },
+  { label: "Événements",      path: "/admin/events",       icon: FiCalendar },
+  { label: "Collections",     path: "/admin/collections",  icon: FiTag },
+  { label: "Filtres",         path: "/admin/filters",      icon: FiSliders },
+  { label: "Site & Contenu",  path: "/admin/site-info",    icon: FiFileText },
+  { label: "Utilisateurs",    path: "/admin/users",        icon: FiUsers },
 ];
 
 /* ─────────────────────────────────────────
@@ -252,20 +240,25 @@ const Sidebar = ({ isOpen, onClose }) => {
 const Topbar = ({ onMenuOpen }) => {
   const location = useLocation();
   const { count, openModal } = useChangesCart();
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   // Titre dynamique basé sur la route
   const getPageTitle = () => {
     const p = location.pathname;
-    if (p === "/admin") return "Tableau de bord";
-    if (p.startsWith("/admin/articles/nouveau")) return "Nouvel article";
-    if (p.match(/\/admin\/articles\/\d+\/modifier/)) return "Modifier l'article";
-    if (p.match(/\/admin\/articles\/\d+$/)) return "Fiche produit";
-    if (p.startsWith("/admin/articles")) return "Articles";
-    if (p.startsWith("/admin/events/nouveau")) return "Nouvel événement";
-    if (p.match(/\/admin\/events\/\d+\/modifier/)) return "Modifier l'événement";
-    if (p.startsWith("/admin/events")) return "Événements";
-    if (p.startsWith("/admin/site-info")) return "Site & Contenu";
-    if (p.startsWith("/admin/parametres")) return "Paramètres";
+    if (p === "/admin")                               return "Tableau de bord";
+    if (p.startsWith("/admin/articles/nouveau"))      return "Nouvel article";
+    if (p.match(/\/admin\/articles\/\d+\/modifier/))  return "Modifier l'article";
+    if (p.match(/\/admin\/articles\/\d+$/))           return "Fiche produit";
+    if (p.startsWith("/admin/articles"))              return "Articles";
+    if (p.startsWith("/admin/events/nouveau"))        return "Nouvel événement";
+    if (p.match(/\/admin\/events\/\d+\/modifier/))    return "Modifier l'événement";
+    if (p.startsWith("/admin/events"))                return "Événements";
+    if (p.startsWith("/admin/collections"))           return "Collections";
+    if (p.startsWith("/admin/filters"))               return "Filtres produits";
+    if (p.startsWith("/admin/site-info"))             return "Site & Contenu";
+    if (p.startsWith("/admin/users"))                 return "Utilisateurs";
+    if (p.startsWith("/admin/parametres"))            return "Paramètres";
     return "Administration";
   };
 
@@ -296,8 +289,14 @@ const Topbar = ({ onMenuOpen }) => {
             </span>
           </button>
         )}
-        <div className="w-11 h-11 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center">
-          <span className="text-indigo-700 text-base font-bold">A</span>
+        <div
+          className="w-11 h-11 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center cursor-pointer hover:bg-indigo-200 transition-colors"
+          onClick={() => navigate('/admin/parametres')}
+          title="Paramètres du compte"
+        >
+          <span className="text-indigo-700 text-base font-bold">
+            {(user?.prenom?.[0] || user?.email?.[0] || 'A').toUpperCase()}
+          </span>
         </div>
       </div>
     </header>
@@ -311,19 +310,26 @@ const DashboardLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-[#F8F9FC] overflow-hidden">
-      {/* Sidebar */}
+    <div className="flex h-screen min-h-0 overflow-hidden bg-[#F8F9FC]">
+      {/* Sidebar — fixe, ne scrolle pas */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Zone principale */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      {/* Zone principale — flex colonne, hauteur contrainte */}
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
         <Topbar onMenuOpen={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-auto">
-          <div className="p-4 md:p-6 max-w-[1600px] mx-auto">
-            <Outlet />
+        {/* Main — seule zone scrollable */}
+        <main className="flex-1 min-h-0 overflow-hidden">
+          <div className="h-full w-full max-w-[1600px] mx-auto p-4 md:p-6 pb-10">
+            {/* innerScroll: constrained scroll area for page content */}
+            <div className="h-full min-h-0 overflow-y-auto pr-1">
+              <Outlet />
+            </div>
           </div>
         </main>
       </div>
+
+      {/* Toast notifications globales */}
+      <AdminToast />
     </div>
   );
 };
@@ -347,15 +353,11 @@ const Dashboard = () => {
           <Route path="nouveau" element={<EventForm />} />
           <Route path=":id/modifier" element={<EventForm />} />
         </Route>
-        <Route path="site-info" element={<SiteInfoForm />} />
-        <Route
-          path="parametres"
-          element={
-            <div className="bg-white rounded-[14px] border border-[#E5E9F2] p-8 text-center text-[#6B7594]">
-              Section Paramètres — à implémenter
-            </div>
-          }
-        />
+        <Route path="site-info"   element={<SiteInfoForm />} />
+        <Route path="collections" element={<AdminCollections />} />
+        <Route path="filters"     element={<AdminFilters />} />
+        <Route path="users"       element={<AdminUsers />} />
+        <Route path="parametres" element={<AdminParametres />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
     </Routes>

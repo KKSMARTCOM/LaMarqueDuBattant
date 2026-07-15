@@ -12,14 +12,14 @@ import {
   FiRefreshCw,
   FiExternalLink,
   FiEye,
-  FiFilter,
-} from "react-icons/fi";
+} from "react-icons/fi"; // FiFilter removed — unused
 import { getAllArticles } from "../../services/articleService";
 import getImagePath from "../../components/getImagePath";
 import Loader from "../../components/Loader";
 import useChangesCart from "../../hooks/useChangesCart";
 import { getCollectionsMap } from "../../services/filterService";
 import ImageWithFallback from "../../components/common/ImageWithFallback";
+import ConfirmModal from "../../components/admin/ConfirmModal";
 
 /* ── helpers couleurs ── */
 const COLOR_MAP = {
@@ -77,6 +77,7 @@ const ArticlesList = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [collectionsMap, setCollectionsMap] = useState({});
   const [selectedArticle, setSelectedArticle] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null); // { id, title }
 
   const loadArticles = async () => {
     setLoading(true);
@@ -104,11 +105,15 @@ const ArticlesList = () => {
     return () => { mounted = false; };
   }, []);
 
-  const handleQueueDelete = (id) => {
+  const handleQueueDelete = (id, title) => {
     if (!id) return;
-    if (window.confirm("Ajouter la suppression au panier de modifications ?")) {
-      addChange({ type: "delete", targetId: id, source: "ArticlesList" });
-    }
+    setConfirmDelete({ id, title });
+  };
+
+  const confirmDoDelete = () => {
+    if (!confirmDelete) return;
+    addChange({ type: "delete", targetId: confirmDelete.id, source: "ArticlesList" });
+    setConfirmDelete(null);
   };
 
   const filteredArticles = articles.filter((a) =>
@@ -157,7 +162,7 @@ const ArticlesList = () => {
           <ActionBtn icon={FiEdit2} label="Modifier" disabled={!selectedArticle}
             onClick={() => selectedArticle && navigate(`/admin/articles/${selectedArticle.id}/modifier`)} color="indigo" />
           <ActionBtn icon={FiTrash2} label="Supprimer" disabled={!selectedArticle}
-            onClick={() => selectedArticle && handleQueueDelete(selectedArticle.id)} color="red" />
+            onClick={() => selectedArticle && handleQueueDelete(selectedArticle.id, selectedArticle.title)} color="red" />
           <ActionBtn icon={FiExternalLink} label="Voir sur le site" disabled={!selectedArticle}
             onClick={() => selectedArticle?.id && navigate(`/produit/${selectedArticle.id}`)} color="gray" />
         </div>
@@ -383,6 +388,17 @@ const ArticlesList = () => {
           </table>
         </div>
       </div>
+
+      {/* ── Modal de confirmation suppression ── */}
+      <ConfirmModal
+        isOpen={!!confirmDelete}
+        title="Supprimer cet article ?"
+        message={`L'article "${confirmDelete?.title || ''}" sera ajouté au panier de suppressions. La suppression sera effective après application du panier.`}
+        confirmLabel="Supprimer"
+        confirmVariant="danger"
+        onConfirm={confirmDoDelete}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };

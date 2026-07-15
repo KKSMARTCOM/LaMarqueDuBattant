@@ -35,6 +35,27 @@ html, body {
   background-color: #fff;
 }
 
+/* Disable global scrolling when admin layout is active (we use internal scroll areas) */
+body.admin-no-scroll, html.admin-no-scroll {
+  overflow: hidden !important;
+  height: 100vh !important;
+}
+
+/* Le #root prend exactement la hauteur de la fenêtre
+   Les layouts qui ont besoin de scroll (admin) gèrent leur
+   propre overflow en interne via overflow-y-auto sur <main> */
+#root {
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Pages publiques (hors admin) : autoriser le scroll normal */
+#root.page-public {
+  height: auto;
+  overflow: visible;
+}
+
 * {
   box-sizing: border-box;
 }

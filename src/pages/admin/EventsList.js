@@ -19,6 +19,7 @@ import getImagePath from "../../components/getImagePath";
 import Loader from "../../components/Loader";
 import useChangesCart from "../../hooks/useChangesCart";
 import ImageWithFallback from "../../components/common/ImageWithFallback";
+import ConfirmModal from "../../components/admin/ConfirmModal";
 
 /* ── Places badge ── */
 const PlacesBadge = ({ places }) => {
@@ -56,6 +57,7 @@ const EventsList = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(null); // { id, titre }
 
   const loadEvents = async () => {
     setLoading(true);
@@ -72,11 +74,15 @@ const EventsList = () => {
 
   useEffect(() => { loadEvents(); }, [refreshKey]);
 
-  const handleQueueDelete = (id) => {
+  const handleQueueDelete = (id, titre) => {
     if (!id) return;
-    if (window.confirm("Ajouter la suppression au panier de modifications ?")) {
-      addChange({ type: "delete", targetId: id, resource: "event", source: "EventsList" });
-    }
+    setConfirmDelete({ id, titre });
+  };
+
+  const confirmDoDelete = () => {
+    if (!confirmDelete) return;
+    addChange({ type: "delete", targetId: confirmDelete.id, resource: "event", source: "EventsList" });
+    setConfirmDelete(null);
   };
 
   const filtered = events.filter((ev) =>
@@ -127,7 +133,7 @@ const EventsList = () => {
             icon={FiTrash2}
             label="Supprimer"
             disabled={!selectedEvent}
-            onClick={() => selectedEvent && handleQueueDelete(selectedEvent.id)}
+            onClick={() => selectedEvent && handleQueueDelete(selectedEvent.id, selectedEvent.titre)}
             color="red"
           />
         </div>
@@ -295,6 +301,17 @@ const EventsList = () => {
           </table>
         </div>
       </div>
+
+      {/* ── Modal de confirmation suppression ── */}
+      <ConfirmModal
+        isOpen={!!confirmDelete}
+        title="Supprimer cet événement ?"
+        message={`L'événement "${confirmDelete?.titre || ''}" sera ajouté au panier de suppressions. La suppression sera effective après application du panier.`}
+        confirmLabel="Supprimer"
+        confirmVariant="danger"
+        onConfirm={confirmDoDelete}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };

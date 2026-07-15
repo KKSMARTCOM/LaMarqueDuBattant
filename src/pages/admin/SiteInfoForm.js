@@ -139,7 +139,7 @@ const SiteInfoForm = () => {
         if (section?.favicon?.startsWith('blob:')) URL.revokeObjectURL(section.favicon);
       });
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handlePageDataChange = (page, section, value) => {
     setFormData(prev => {

@@ -3,9 +3,10 @@
  */
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { FiArrowLeft, FiCheck, FiX, FiImage, FiPlus, FiSave } from 'react-icons/fi';
+import { FiArrowLeft, FiCheck, FiX, FiImage, FiPlus, FiSave, FiCheckCircle } from 'react-icons/fi';
 import { getArticleById, getNextArticleId } from '../../services/articleService';
 import { getFilterValues } from '../../services/filterService';
+import { API_BASE_URL } from '../../services/apiConfig';
 import getImagePath from '../../components/getImagePath';
 import Loader from '../../components/Loader';
 import useChangesCart from '../../hooks/useChangesCart';
@@ -47,6 +48,11 @@ const ArticleForm = () => {
   const toTitleCase = (s='') => s.toString().trim().toLowerCase().replace(/(^|\s|-|_)[a-zà-ÿ]/g,m=>m.toUpperCase());
 
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
+  // imageFile stocke le vrai File objet pour l'upload Cloudinary
+  const [imageFile, setImageFile] = useState(null);
+  const [secondaryFiles, setSecondaryFiles] = useState([]);
   const [filters, setFilters] = useState({ categories:[], tailles:[], sexe:[], collections:[], couleurs:[] });
   const [formData, setFormData] = useState({
     id:0, title:'', summary:'', price:'', discount_price:'', discount_percent:0,
@@ -84,8 +90,16 @@ const ArticleForm = () => {
               collectionId:article.collectionId||null
             });
             if (article.image) setImagePreview(getImagePath(article.image,'products'));
-            if (article.secondaryImages?.length)
-              setSecondaryImagePreviews(article.secondaryImages.map(img=>getImagePath(img,'products')));
+            if (article.secondaryImages?.length) {
+              // secondaryImages peut être [{url, public_id}] (Cloudinary) ou [string] (legacy)
+              setSecondaryImagePreviews(
+                article.secondaryImages.map(img => {
+                  if (!img) return '';
+                  if (typeof img === 'object') return img.url || '';
+                  return getImagePath(img, 'products');
+                })
+              );
+            }
           }
         } else {
           const nextId = await getNextArticleId();
@@ -100,12 +114,16 @@ const ArticleForm = () => {
     const {name,value,type,checked,files} = e.target;
     if (type==='file') {
       if (name==='image' && files[0]) {
-        setFormData(p=>({...p,image:files[0].name}));
-        const r=new FileReader(); r.onloadend=()=>setImagePreview(r.result); r.readAsDataURL(files[0]);
+        const f = files[0];
+        setImageFile(f); // stocker le vrai File pour upload Cloudinary
+        setFormData(p=>({...p,image:f.name}));
+        const r=new FileReader(); r.onloadend=()=>setImagePreview(r.result); r.readAsDataURL(f);
       } else if (name==='secondaryImages' && files.length>0) {
-        const names=Array.from(files).map(f=>f.name);
+        const newFiles = Array.from(files);
+        setSecondaryFiles(prev=>[...prev,...newFiles]); // stocker les vrais Files
+        const names=newFiles.map(f=>f.name);
         setFormData(p=>({...p,secondaryImages:[...p.secondaryImages,...names]}));
-        Array.from(files).forEach(f=>{const r=new FileReader();r.onload=()=>setSecondaryImagePreviews(p=>[...p,r.result]);r.readAsDataURL(f);});
+        newFiles.forEach(f=>{const r=new FileReader();r.onload=()=>setSecondaryImagePreviews(p=>[...p,r.result]);r.readAsDataURL(f);});
       }
     } else if (name==='collectionId') {
       const idNum=value===''?null:Number(value);
@@ -120,8 +138,11 @@ const ArticleForm = () => {
   const handleColorToggle=(color)=>setFormData(p=>({...p,availableColors:p.availableColors.includes(color)?p.availableColors.filter(c=>c!==color):[...p.availableColors,color]}));
   const removeSecondaryImage=(index)=>{
     const imgs=[...formData.secondaryImages]; const prvs=[...secondaryImagePreviews];
-    imgs.splice(index,1); prvs.splice(index,1);
-    setFormData(p=>({...p,secondaryImages:imgs})); setSecondaryImagePreviews(prvs);
+    const fls=[...secondaryFiles];
+    imgs.splice(index,1); prvs.splice(index,1); fls.splice(index,1);
+    setFormData(p=>({...p,secondaryImages:imgs}));
+    setSecondaryImagePreviews(prvs);
+    setSecondaryFiles(fls);
   };
 
   useEffect(()=>{
@@ -131,28 +152,116 @@ const ArticleForm = () => {
     } else { setFormData(p=>({...p,discount_price:''})); }
   },[formData.price,formData.discount_percent]);
 
+  /* ── Upload d'un fichier vers Cloudinary via /api/upload/articles ── */
+  const uploadToCloudinary = async (file, folder = 'articles') => {
+    const token = localStorage.getItem('adminToken') || '';
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_BASE_URL}/upload/${folder}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: fd,
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || 'Erreur upload image');
+    }
+    return res.json(); // { url, public_id }
+  };
+
   const handleSubmit=async(e)=>{
     e.preventDefault(); e.stopPropagation();
     if (!formData.title||!formData.category||!formData.price) return false;
     try {
+      setUploading(true);
       setLoading(true);
       const now=new Date().toISOString();
+
+      // ── 1. Upload image principale si c'est un nouveau fichier ──
+      let imageUrl = formData.image;
+      let imagePublicId = formData.image_public_id || null;
+
+      if (imageFile) {
+        const uploaded = await uploadToCloudinary(imageFile, 'articles');
+        imageUrl      = uploaded.url;
+        imagePublicId = uploaded.public_id;
+      }
+
+      // ── 2. Upload images secondaires nouvelles ──
+      let secondaryImages = formData.secondaryImages;
+      if (secondaryFiles.length > 0) {
+        const uploadedSecondaries = await Promise.all(
+          secondaryFiles.map(f => uploadToCloudinary(f, 'articles'))
+        );
+        // Remplacer les noms de fichiers par les URLs Cloudinary
+        secondaryImages = [
+          // Garder les images existantes déjà uploadées (URLs http)
+          ...formData.secondaryImages
+            .filter(img => typeof img === 'string' && img.startsWith('http'))
+            .map(url => ({ url, public_id: null })),
+          // Ajouter les nouvelles
+          ...uploadedSecondaries,
+        ];
+      } else {
+        // Normaliser les existantes
+        secondaryImages = formData.secondaryImages.map(img =>
+          typeof img === 'string'
+            ? (img.startsWith('http') ? { url: img, public_id: null } : img)
+            : img
+        );
+      }
+
       const payload={
         ...formData,
+        image: imageUrl,
+        image_public_id: imagePublicId,
+        secondaryImages,
         availableColors:Array.isArray(formData.availableColors)?formData.availableColors.filter(Boolean).map(nameToNameCode):[],
         id:isEditing?(typeof id==='string'?parseInt(id,10):id):formData.id,
         dateAdded:formData.dateAdded||now, dateUpdated:now,
       };
+
       if (isEditing) addChange({type:'update',targetId:payload.id,payload,resource:'article',source:'ArticleForm'});
       else addChange({type:'create',payload,resource:'article',source:'ArticleForm'});
+
+      // ── 3. Message de succès ──
+      setSuccessMsg(isEditing ? 'Article ajouté au panier de modifications ✓' : 'Article ajouté au panier de création ✓');
+      setTimeout(() => setSuccessMsg(''), 5000);
+
+      // Réinitialiser les fichiers après ajout au panier
+      setImageFile(null);
+      setSecondaryFiles([]);
+
       return true;
-    } catch(err) { console.error(err); return false; } finally { setLoading(false); }
+    } catch(err) {
+      console.error(err);
+      setSuccessMsg(`Erreur : ${err.message}`);
+      return false;
+    } finally {
+      setUploading(false);
+      setLoading(false);
+    }
   };
 
-  if (loading) return <div className="flex justify-center items-center min-h-[400px]"><Loader /></div>;
+  if (loading && !uploading) return <div className="flex justify-center items-center min-h-[400px]"><Loader /></div>;
 
   return (
     <div className="space-y-6">
+
+      {/* ── Message succès / erreur ── */}
+      {successMsg && (
+        <div className={`flex items-center gap-3 px-5 py-4 rounded-xl border text-base font-medium animate-fade-in
+          ${successMsg.startsWith('Erreur')
+            ? 'bg-red-50 border-red-100 text-red-700'
+            : 'bg-emerald-50 border-emerald-100 text-emerald-700'
+          }`}>
+          {successMsg.startsWith('Erreur')
+            ? <FiX size={18} className="flex-shrink-0"/>
+            : <FiCheckCircle size={18} className="flex-shrink-0"/>
+          }
+          {successMsg}
+        </div>
+      )}
       {/* ── Header ── */}
       <div className="flex items-center justify-between">
         <div>
@@ -348,7 +457,16 @@ const ArticleForm = () => {
                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <label className="cursor-pointer px-4 py-2 bg-white text-[#1A1D27] rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">
                     Changer
-                    <input type="file" className="sr-only" accept="image/*" onChange={(e)=>{if(e.target.files[0]){const f=e.target.files[0];const r=new FileReader();r.onloadend=()=>setImagePreview(r.result);r.readAsDataURL(f);setFormData(p=>({...p,image:f.name}));}}} />
+                    <input type="file" className="sr-only" accept="image/*" onChange={(e)=>{
+                      if(e.target.files[0]){
+                        const f=e.target.files[0];
+                        setImageFile(f);
+                        const r=new FileReader();
+                        r.onloadend=()=>setImagePreview(r.result);
+                        r.readAsDataURL(f);
+                        setFormData(p=>({...p,image:f.name}));
+                      }
+                    }} />
                   </label>
                 </div>
                 <button type="button" onClick={()=>{setImagePreview('');setFormData(p=>({...p,image:''}));}}
@@ -410,13 +528,26 @@ const ArticleForm = () => {
           </p>
           <div className="flex gap-3">
             <button type="button" onClick={()=>navigate('/admin/articles')}
-              className="px-5 py-3 text-base font-medium text-[#6B7594] bg-white border border-[#E5E9F2] rounded-lg hover:text-[#1A1D27] hover:border-[#D0D7E6] transition-colors">
+              disabled={uploading}
+              className="px-5 py-3 text-base font-medium text-[#6B7594] bg-white border border-[#E5E9F2] rounded-lg hover:text-[#1A1D27] hover:border-[#D0D7E6] disabled:opacity-50 transition-colors">
               Annuler
             </button>
-            <button type="submit"
-              className="flex items-center gap-2 px-6 py-3 text-base font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-[0_2px_8px_rgba(99,102,241,0.35)] transition-all">
-              <FiSave size={16}/>
-              {isEditing ? 'Mettre à jour' : 'Créer l\'article'}
+            <button type="submit" disabled={uploading}
+              className="flex items-center gap-2 px-6 py-3 text-base font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed shadow-[0_2px_8px_rgba(99,102,241,0.35)] transition-all">
+              {uploading ? (
+                <>
+                  <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+                  </svg>
+                  Upload en cours…
+                </>
+              ) : (
+                <>
+                  <FiSave size={16}/>
+                  {isEditing ? 'Mettre à jour' : 'Créer l\'article'}
+                </>
+              )}
             </button>
           </div>
         </div>

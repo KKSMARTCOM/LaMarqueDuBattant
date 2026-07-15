@@ -20,6 +20,7 @@ import getImagePath from "../../components/getImagePath";
 import Loader from "../../components/Loader";
 import useChangesCart from "../../hooks/useChangesCart";
 import ImageWithFallback from "../../components/common/ImageWithFallback";
+import ConfirmModal from "../../components/admin/ConfirmModal";
 
 const ProductSheet = () => {
   const { id } = useParams();
@@ -30,6 +31,7 @@ const ProductSheet = () => {
   // const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // Panier de modifications pour planifier les suppressions
   const { addChange, openModal } = useChangesCart();
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Charger les données du produit
   useEffect(() => {
@@ -64,11 +66,13 @@ const ProductSheet = () => {
 
   const prevImage = () => setCurrentImageIndex((prev) => Math.max(0, prev - 1));
 
-  // Récupérer l'image actuelle
+  // Récupérer l'image actuelle — gère string legacy ET objet Cloudinary {url}
   const getCurrentImage = () => {
     if (!product) return "";
     const images = [product.image, ...(product.secondaryImages || [])];
-    return images[currentImageIndex] || "";
+    const img = images[currentImageIndex] || "";
+    if (img && typeof img === 'object') return img.url || "";
+    return img;
   };
 
   // Formater le prix
@@ -91,22 +95,19 @@ const ProductSheet = () => {
     }
   }; */
 
-  // Nouvelle approche: ajouter la suppression au panier de modifications
   const handleQueueDelete = () => {
     if (!product?.id) return;
-    if (
-      window.confirm(
-        "Ajouter la suppression de cet article au panier de modifications ?",
-      )
-    ) {
-      addChange({
-        type: "delete",
-        targetId: Number(product.id),
-        source: "ProductSheet",
-      });
-      // Ouvrir la modale pour feedback
-      openModal();
-    }
+    setConfirmDelete(true);
+  };
+
+  const confirmDoDelete = () => {
+    addChange({
+      type: "delete",
+      targetId: Number(product.id),
+      source: "ProductSheet",
+    });
+    setConfirmDelete(false);
+    openModal();
   };
 
   if (loading) {
@@ -161,34 +162,26 @@ const ProductSheet = () => {
       <div className="px-4 py-5 sm:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Galerie d'images */}
-          <div className="relative h-full">
-            {/* <img
-              src={getImagePath(getCurrentImage(), "products")}
-              alt={product.title || "Produit"}
-              className="absolute inset-0 w-full h-full object-cover"
-              onError={(e) =>
-                (e.target.src = "/assets/images/placeholder-product.png")
-              }
-            /> */}
-            <ImageWithFallback
-              src={getImagePath(getCurrentImage(), "products")}
-              fallbackSrc={"/assets/images/placeholder-product.png"}
-              alt={product.title || "Produit"}
-              className="absolute inset-0 w-full h-full object-cover"
-            />
+          <div className="relative w-full" style={{ aspectRatio: '4/5' }}>
+            <div className="absolute inset-0 rounded-xl overflow-hidden bg-[#F1F4F9]">
+              <ImageWithFallback
+                src={getImagePath(getCurrentImage(), "products")}
+                fallbackSrc={"/assets/images/placeholder-product.png"}
+                alt={product.title || "Produit"}
+                className="w-full h-full object-contain"
+              />
+            </div>
             <button
               onClick={prevImage}
               disabled={currentImageIndex === 0}
-              className={`absolute left-2 bottom-2 p-2 rounded-full bg-white/80 text-gray-800 shadow-md ${currentImageIndex === 0 ? "opacity-50" : "hover:bg-white"}`}
+              className={`absolute left-2 bottom-2 p-2 rounded-full bg-white/80 text-gray-800 shadow-md z-10 ${currentImageIndex === 0 ? "opacity-50" : "hover:bg-white"}`}
             >
               <FiChevronLeft className="h-6 w-6" />
             </button>
             <button
               onClick={nextImage}
-              disabled={
-                currentImageIndex === (product.secondaryImages?.length || 0)
-              }
-              className={`absolute right-2 bottom-2 p-2 rounded-full bg-white/80 text-gray-800 shadow-md ${currentImageIndex === (product.secondaryImages?.length || 0) ? "opacity-50" : "hover:bg-white"}`}
+              disabled={currentImageIndex === (product.secondaryImages?.length || 0)}
+              className={`absolute right-2 bottom-2 p-2 rounded-full bg-white/80 text-gray-800 shadow-md z-10 ${currentImageIndex === (product.secondaryImages?.length || 0) ? "opacity-50" : "hover:bg-white"}`}
             >
               <FiChevronRight className="h-6 w-6" />
             </button>
@@ -388,6 +381,17 @@ const ProductSheet = () => {
           </div>
         </div>
       </div>
+
+      {/* ── Modal confirmation suppression ── */}
+      <ConfirmModal
+        isOpen={confirmDelete}
+        title="Supprimer cet article ?"
+        message={`"${product?.title || ''}" sera ajouté au panier de suppressions. La suppression sera effective après application du panier.`}
+        confirmLabel="Supprimer"
+        confirmVariant="danger"
+        onConfirm={confirmDoDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 };

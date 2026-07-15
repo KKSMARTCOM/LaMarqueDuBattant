@@ -1,69 +1,38 @@
 /**
- * useEventDetails.js
- *
- * Description:
- *  Hook personnalisé pour charger les détails d'un événement en fonction de l'ID
- *  provenant des paramètres d'URL (react-router-dom). Fournit les états
- *  `event`, `loading`, `error` et un helper pour revenir à la liste.
+ * useEventDetails.js — Source : API PostgreSQL via /api/events/:id
  */
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-// TODO [DB] : Importer le service API à la place de fetchData une fois la base connectée
-// import { getEventById } from '../services/eventService';
-import fetchData from '../components/fetchData';
+import { getEventById } from '../services/eventService';
 
-/**
- * Hook personnalisé pour gérer la logique de la page de détail d'un événement.
- */
 export function useEventDetails() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [event, setEvent] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { id }       = useParams();
+  const navigate     = useNavigate();
+  const [event,    setEvent]   = useState(null);
+  const [loading,  setLoading] = useState(true);
+  const [error,    setError]   = useState('');
 
   useEffect(() => {
-    const fetchEvent = async () => {
-      try {
-        setLoading(true);
+    if (!id) { setError("Aucun identifiant d'événement fourni"); setLoading(false); return; }
 
-        // -----------------------------------------------------------------------
-        // SOURCE ACTUELLE : fichier JSON statique (données pré-remplies)
-        // À commenter et remplacer par l'appel API ci-dessous quand la BDD est prête
-        // -----------------------------------------------------------------------
-        const data = await fetchData('/data/events.json');
-        const foundEvent = data.find(e => e.id === parseInt(id));
-        // -----------------------------------------------------------------------
-        // TODO [DB] : Remplacer les deux lignes ci-dessus par ceci :
-        //
-        // import { getEventById } from '../services/eventService';
-        //
-        // const foundEvent = await getEventById(id);
-        // -----------------------------------------------------------------------
+    let mounted = true;
+    setLoading(true);
 
-        if (!foundEvent) {
-          setError('Événement non trouvé');
-          return;
-        }
-        setEvent(foundEvent);
-      } catch (err) {
-        console.error('Erreur lors du chargement de l\'événement:', err);
-        setError('Une erreur est survenue lors du chargement de l\'événement');
-      } finally {
+    getEventById(id)
+      .then(found => {
+        if (!mounted) return;
+        if (!found) { setError('Événement non trouvé'); }
+        else        { setEvent(found); }
         setLoading(false);
-      }
-    };
+      })
+      .catch(e => {
+        if (mounted) { setError(e.message); setLoading(false); }
+      });
 
-    if (id) {
-      fetchEvent();
-    } else {
-      setError('Aucun identifiant d\'événement fourni');
-      setLoading(false);
-    }
+    return () => { mounted = false; };
   }, [id]);
 
   const handleBackToEvents = () => navigate('/events');
-
   return { event, loading, error, handleBackToEvents };
 }
 

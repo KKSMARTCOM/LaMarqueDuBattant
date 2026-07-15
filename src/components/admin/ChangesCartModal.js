@@ -71,7 +71,18 @@ const ChangesCartModal = () => {
         });
       }
       setApplyReport(allResults);
-      if (allResults.every(r => r.ok)) { clear(); closeModal(); }
+      const allOk = allResults.every(r => r.ok);
+      if (allOk) {
+        clear();
+        closeModal();
+        // Toast succès visible via un event custom (écouté par un composant toast global)
+        window.dispatchEvent(new CustomEvent('admin:toast', {
+          detail: {
+            type: 'success',
+            message: `${allResults.length} modification${allResults.length > 1 ? 's' : ''} appliquée${allResults.length > 1 ? 's' : ''} avec succès`
+          }
+        }));
+      }
     } catch (err) {
       console.error(err);
       setApplyReport([{ id: 'batch', ok: false, msg: err?.message || 'Erreur lors de l\'application', resource: 'global' }]);
